@@ -19,9 +19,10 @@ This gets the original managed DLLs of a Unity arcade game running against **you
 | Ring buttons | ✅ | ✅ | ✅ | rim touches drive buttons 1–8; top of screen = Select |
 | Guest login → mode select | ✅ | ✅ | ✅ | |
 | Music select → play a song → results | ✅ | ✅ | ✅ | |
-| Audio (BGM / SE) | ✅ | ✅ | ✅ | AAudio sink |
+| Audio (BGM / SE) | ✅ | 🟡 | 🟡 | Audio works on both ARM builds, but playback has noticeable latency. |
 | Video (movies / backgrounds) | ✅ | ✅ | ✅ | original USM files, VP9 decoded by Android MediaCodec |
-| Performance (boot / load times) | Great | Slow | Great | Mono JIT on 32-bit ARMv7 is the bottleneck on the Tab S7; use the IL2CPP build there |
+| Load time | Great | Slow | Good | ARM64 IL2CPP on the Tab S7: [2:56 median from launch to data ready](PERFORMANCE_HANDOFF.md#2-startup-results). |
+| Performance (in-game) | Great | Slow | Great | For smoother gameplay on the Tab S7, use ARM64 IL2CPP. |
 | Mods (MelonLoader + AquaMai) | ✅ | ❔ | ❌ | Mono only; the mod stack is not deployed on the Tab S7 yet |
 | Network (AquaDX / WorldLink) | ✅ | ✅ | ✅ | ALL.Net login, title server and card login work against AquaDX/AquaNet (see "Online play"); WorldLink not started |
 | Saved records (backup) | ⏳ | ⏳ | ⏳ | |

@@ -127,7 +127,7 @@ pwsh -File tools\assemble_apk.ps1 -Abi x86 -Out work\apk\maimai-port-x86.apk   #
 - **Device game root:** `/sdcard/Android/data/com.maimaiport.sdez/files/game`. It holds `mai2.ini` (`Target=0`, `DummyTouchPanel=1`), `options/`, `Sinmai_Data/StreamingAssets` and `Errorlog/` (crash dumps).
 
 ## Caveats
-- Mono armeabi-v7a and IL2CPP ARM64 both boot on the Tab S7; gameplay, audio/video sync and real touch latency on hardware are still untested.
+- On the Tab S7, both ARM builds play audio with noticeable latency. Gameplay runs better on ARM64 IL2CPP than on ARMv7 Mono. Audio/video sync and touch latency haven't been measured. See the [playability tracker](README.md#playability-tracker).
 - The Unity 2018.4 `.so` files are 4 KB-page aligned. That's fine on the Tab S7, but it is a long-term risk (plan section 5, 1a).
 - If the game throws, it quits via `Application.Quit()`. An NRE inside `OnApplicationQuit` is only a symptom; find the first exception.
 - `inject_gles3_shaders.py` edits `work/apk-data/Data` in place and refuses to run twice. Re-run `retarget_data.py` first.

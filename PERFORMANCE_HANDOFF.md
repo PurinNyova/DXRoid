@@ -1,0 +1,124 @@
+# DXRoid performance implementation handoff
+
+Task 2 is implemented in [PR #20](https://github.com/PurinNyova/DXRoid/pull/20). The other tasks are proposals from the [original review](https://github.com/PurinNyova/DXRoid/tree/2caa188). Their potential benefits still need device measurements.
+
+The [playability tracker](README.md#playability-tracker) records great in-game performance on x86 Mono and ARM64 IL2CPP, and slow performance on ARMv7 Mono. Both ARM builds play audio with noticeable latency. These are gameplay observations; the startup tests below did not measure audio latency or gameplay frame times.
+
+## Priority overview
+
+| Priority | Implementation task | Expected benefit |
+| --- | --- | --- |
+| High | [1. Avoid converting superseded VP9 outputs](#1-avoid-converting-superseded-vp9-outputs) | Less CPU work and memory traffic when frames queue up |
+| Implemented | [2. Startup results](#2-startup-results) | 20% lower median launch-to-data-ready time on the Tab S7 |
+| High | [3. Reduce work per retained video frame](#3-reduce-work-per-retained-video-frame) | Lower playback CPU usage if conversion remains costly |
+| Medium | [4. Avoid duplicate touch hit tests without changing Select](#4-avoid-duplicate-touch-hit-tests-without-changing-select) | Less CPU work during multi-finger input |
+| Medium | [5. Make diagnostics optional in release builds](#5-make-diagnostics-optional-in-release-builds) | Fewer locks and lookups in release builds |
+| Medium | [6. Measure decoder waits before changing scheduling](#6-measure-decoder-waits-before-changing-scheduling) | Smoother frame pacing if decoding blocks presentation |
+| Low | [7. Reuse Unity lookups within the frame](#7-reuse-unity-lookups-within-the-frame) | Small reduction in per-frame engine calls |
+
+## Start here
+
+1. Reproduce the decoder test in task 1 and record how often real playback drains multiple frames. This is the strongest confirmed example of wasted work.
+2. For further startup work, use the results in task 2 as a baseline. Measure storage reads and XML deserialization separately before choosing a cache.
+3. Keep each change independently testable. Run the relevant checks below and report before/after results, device, build, workload and any untested paths. Priority reflects investigation order, not measured speedup.
+
+## 1. Avoid converting superseded VP9 outputs
+
+**High priority** · [vpx_mediacodec.c, lines 53–110](src/native/shims/vpx_mediacodec.c#L53-L110) · [decode and frame retrieval](src/native/shims/vpx_mediacodec.c#L145-L172)
+
+`drain()` calls `store()` for every nonempty output. Each conversion overwrites the same I420 image. Only the most recent successful conversion survives.
+
+A temporary host harness mocked MediaCodec and exercised the original `get_frame()`, `drain()` and `store()` with three differently filled, tightly packed 1080×1080 NV12 outputs. The harness was not committed. Recreate it as a regression test.
+
+| Three valid outputs ready together | Observed | Target |
+| --- | ---: | ---: |
+| Conversions | 3 | 1 |
+| I420 payload bytes written | 5,248,800 | 1,749,600 |
+| Output buffers released | 3 | 3 |
+| Returned frame | 3 | 3 |
+
+These are payload counts for a synthetic backlog. A drain with one frame saves no conversions.
+
+- Separate buffer validation from conversion. Keep at most one pending valid candidate between dequeues. Release it when a newer valid candidate replaces it. Convert before releasing the final candidate.
+- Preserve the last usable frame if a later buffer is empty, inaccessible or too small. Handle format changes before using new dimensions or strides. Never read released memory or hold a codec buffer across calls.
+- Preserve the initial dequeue timeout, subsequent nonblocking polls and one-shot `fresh` behavior. Verify holding a candidate does not prevent decoder progress on devices with small buffer pools.
+- Test zero, one and multiple outputs, invalid trailing output, format changes, and exactly one release per dequeued buffer. Compare all three planes against the original implementation.
+
+## 2. Startup results
+
+**Implemented in PR #20.** On a Galaxy Tab S7 running Android 13 with ARM64 IL2CPP and microSD data, median time from launching `GameActivity` to `DataManager.IsLoaded()` fell by **44.05 seconds (20.0%)**. The timer stops before the title screen becomes interactive.
+
+| Build | Launch-to-data-ready times | Median | Median data loading |
+|---|---|---:|---:|
+| Original | 219.93 s, 226.64 s, 220.34 s | 220.34 s | 141.93 s |
+| PR #20, instrumented | 183.16 s, 176.29 s, 170.69 s | 176.29 s | 107.39 s |
+
+Each run used the same data, mods off, 120 FPS, 2× MSAA and 75% resolution. The app was force-stopped between launches. Filesystem caches were left intact. All three optimized runs completed without a data manager error and matched baseline counts and ordered path hashes across 63 searches (17,624 paths). Median peak RSS rose from about 1,108 to 1,124 MiB. Results cover one tablet and one storage setup.
+
+- [PortFs](src/PortRuntime/PortFs.cs) streams candidates and prefilters XML searches before applying the existing case-insensitive matcher. The filter showed no clear speedup on its own. Each of the 48 recursive roots was scanned once, so we skipped a directory index.
+- [PortLoad](src/PortRuntime/PortLoad.cs) limits active loaders to four while the game retains its 16 threads. The [overlay](src/PortRuntime/PortOverlay.cs) caps rendering at 30 FPS during data loading. All three runs returned to 120 FPS afterward.
+- [PortBoot](src/PortRuntime/PortBoot.cs) temporarily raises Unity's background loading priority. Bundle loading took 42.86 and 43.27 seconds in the two runs with timing markers, versus a 52.07-second baseline median. Both restored the previous priority. The loading animation was less smooth. The original 16 bundle slots and three two-second startup waits remain unchanged.
+
+**Deferred:** Caching XML metadata on internal storage or persisting deserialized tables could reduce repeat launch times. Neither approach has been tested. Any cache must invalidate stale entries when data changes, including on reload.
+
+## 3. Reduce work per retained video frame
+
+**High priority if conversion remains expensive** · [store()](src/native/shims/vpx_mediacodec.c#L55-L94)
+
+The shim copies luma row by row and splits interleaved UV for semiplanar output. At 1080×1080 and 30 frames/s this processes 8,748,000 chroma pairs/s. This count alone does not establish a bottleneck.
+
+- Measure conversion time after task 1. Inspect optimized ARM64 output for automatic vectorization.
+- Try contiguous plane copies when crop, stride and slice layout permit. Benchmark the existing UV loop against an optimized implementation such as libyuv before adding a dependency.
+- Require byte-for-byte agreement for planar I420 and NV12, padded strides, cropped inputs and odd crop dimensions handled by the current rounding rules. Preserve bounds checks and buffer lifetime.
+
+## 4. Avoid duplicate touch hit tests without changing Select
+
+**Medium priority** · [PortInput.Sample](src/PortRuntime/PortInput.cs#L133-L186) · [native hit testing](src/native/shims/dxroid_bridge.c#L53-L111) · [tracker tests](tests/PortRuntime/PortInputTests.cs#L186-L293)
+
+When event touch is enabled and ready, the native mask replaces Unity's sensor mask. Unity's `panel.IsInside()` also prevents a panel hit from triggering Select. Removing that check unconditionally would change behavior.
+
+- In event mode, test the viewport threshold first and run the Unity panel check only for possible Select hits. Preserve per-finger state when switching modes, including a finger released on the transition frame.
+- Keep Unity fallback when native sensors are unavailable. Continue draining native events while disabled so old touches cannot replay.
+- Replay taps, holds, slides, cancellations, simultaneous Select and panel touches, mode changes and mirrored ring buttons. Compare frame-by-frame touch, button and Select outputs. Count Unity polygon checks before and after.
+
+## 5. Make diagnostics optional in release builds
+
+**Medium priority** · [Trace.cs](src/AMDaemonFake/Trace.cs#L15-L23) · [Defaults.cs](src/AMDaemonFake/Defaults.cs#L13-L40) · [Harmony probe](src/PortRuntime/PortMods.cs#L160-L177)
+
+The reviewed generated files contain 775 `Trace.Call` sites. This is a static count. Every invocation takes a lock and checks a set even after the first log.
+
+- Consider `[System.Diagnostics.Conditional("AMDAEMON_TRACE")]` on the void `Trace.Call` method. Enable the symbol in diagnostic builds at the call sites. Keep explicit error logging available. Avoid editing generated files.
+- Profile `Defaults.Of<T>()` separately. If frequently called, cache the result per closed generic type. Preserve nulls, value defaults, shared reference identity and existing IL2CPP generic instantiations.
+- With MelonLoader deployed, compare startup and input polling with `HarmonyProbe=0` before changing defaults. The probe patches `GetKey()` with an empty postfix. Verify mod initialization and real Harmony patches still work.
+- Test release and diagnostic builds on Mono and IL2CPP where available. Confirm first-call logs still occur once when enabled.
+
+## 6. Measure decoder waits before changing scheduling
+
+**Medium priority** · [dec_decode()](src/native/shims/vpx_mediacodec.c#L145-L161)
+
+The input loop requests up to 20 waits of 2 ms each. The output drain requests up to 4 ms on its first poll. These are requested timeouts, not observed stalls or guaranteed total time bounds.
+
+Identify the calling thread and measure actual wait durations, queue depth and late frames. If waits affect presentation, test nonblocking polling before introducing a worker thread. Check audio/video drift, dropped frames, pause/resume, seeking and decoder teardown. Keep scheduling changes separate from task 1.
+
+## 7. Reuse Unity lookups within the frame
+
+**Low priority** · [Sample()](src/PortRuntime/PortInput.cs#L133-L142) · [EnsureSensors and EnsureLayout](src/PortRuntime/PortInput.cs#L218-L303)
+
+With stopgap layout enabled, both `Sample()` and `EnsureLayout()` read `Camera.main`. Layout and sensor setup also read screen dimensions separately. Read these once per sample and pass them into the helpers. Recheck scene changes, camera replacement, rotation and resolution changes. Avoid retaining a stale camera across frames.
+
+## Verification commands
+
+Run from the repository root on a Linux host with C11 and C++17 compilers.
+
+```sh
+cc -std=c11 -O2 src/native/tests/dxroid_bridge_test.c -o /tmp/dxbridge && /tmp/dxbridge
+g++ -std=c++17 -O2 src/native/tests/input_state_test.cpp -o /tmp/dxinput && /tmp/dxinput
+```
+
+Baseline results were 38 bridge checks and 208 input-state checks passing. Neither suite exercises MediaCodec. The managed suite requires the .NET 10 SDK and was not run during this review.
+
+```sh
+dotnet run --project tests/PortRuntime/PortRuntimeTests.csproj
+```
+
+For Android comparisons, use the same device, game data, song, graphics settings, runtime, mod configuration and similar starting temperature. Disable optional overlays unless testing them. Repeat each workload and report median and p95 frame time, cold-start duration, and task-specific counters. State which results are synthetic and which were measured on device.
