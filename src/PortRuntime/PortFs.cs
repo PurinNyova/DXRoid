@@ -22,8 +22,10 @@ namespace PortRuntime
             var dir = ResolveDir(path);
             if (dir == null)
                 return Directory.GetFiles(path, pattern, option); // throws the same exception the game expects
-            var rx = Glob(pattern); // once per call: boot scans ~12k files per pattern
-            return Directory.GetFiles(dir, "*", option).Where(f => rx.IsMatch(Path.GetFileName(f))).ToArray();
+            var rx = Glob(pattern);
+            // Unity stats every candidate, including directories. Skip extensionless entries before that cost.
+            var filter = pattern.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "*.?*" : "*";
+            return Directory.EnumerateFiles(dir, filter, option).Where(f => rx.IsMatch(Path.GetFileName(f))).ToArray();
         }
 
         internal static bool Matches(string name, string pattern)

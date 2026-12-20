@@ -196,6 +196,8 @@ internal static class Program
                 site.Operand = cs.MainModule.ImportReference(portFs.Methods.Single(m => m.Name == FsTarget(((MethodReference)site.Operand).Name)));
             Console.WriteLine($"{AssemblyCSharp}: DataManager Directory.Exists/GetFiles -> PortFs (case-insensitive)");
 
+            PatchOrVerifyStartup(cs.MainModule, portAsm.MainModule);
+
             // One XmlSerializer per data file is cheap on the game's Mono BCL (cached) but a full reflection
             // type import per file on IL2CPP's unityaot BCL. Cache it per type.
             var portXml = portAsm.MainModule.GetType(PortXmlType)
@@ -232,6 +234,29 @@ internal static class Program
         if (!string.Equals(Path.GetFullPath(portRuntimePath), portDest, StringComparison.OrdinalIgnoreCase))
             File.Copy(portRuntimePath, portDest, true);
         Console.WriteLine($"copied {portName} -> {outDir}");
+    }
+
+    // Both replacements consume the original stack arguments and return the original result type.
+    private static void PatchOrVerifyStartup(ModuleDefinition module, ModuleDefinition? port = null)
+    {
+        Replace("Manager.DataManager", "AddLoadTask", OpCodes.Newobj, "System.Void System.Threading.Thread::.ctor(System.Threading.ThreadStart)",
+            "PortRuntime.PortLoad", "CreateWorker", 16);
+        Replace("AssetManager", "Initialize", OpCodes.Callvirt, "System.Void AssetBundleManager::LoadAllAssetBundle()",
+            "PortRuntime.PortBoot", "LoadBundles", 1);
+
+        void Replace(string type, string method, OpCode op, string original, string target, string name, int count)
+        {
+            var body = module.GetType(type).Methods.Single(m => m.Name == method).Body;
+            var sites = body.Instructions.Where(i => i.OpCode == op && i.Operand is MethodReference r && r.FullName == original).ToList();
+            Expect(sites.Count, port == null ? 0 : count, $"{type}::{method} {original} sites");
+            if (port != null)
+            {
+                var hook = module.ImportReference(port.GetType(target).Methods.Single(m => m.Name == name && m.IsStatic));
+                foreach (var site in sites) { site.OpCode = OpCodes.Call; site.Operand = hook; }
+            }
+            Expect(body.Instructions.Count(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference r
+                && r.DeclaringType.FullName == target && r.Name == name), count, $"{type}::{method} {name} calls");
+        }
     }
 
     // j. Private-server networking (what AquaMai's FixCheckAuth / Cake hash bypass / restoreCertificateValidation do).
@@ -496,6 +521,7 @@ internal static class Program
 
                 Expect(DataManagerFsSites(module, "System.IO.Directory").Count, 0, "DataManager remaining Directory.Exists/GetFiles sites");
                 Expect(DataManagerFsSites(module, PortFsType).Count, DataManagerFsSiteCount, "DataManager PortFs sites");
+                PatchOrVerifyStartup(module);
                 Expect(XmlSerializerSites(module, OpCodes.Newobj).Count, 0, "DataManager::Deserialize remaining new XmlSerializer(Type)");
                 Expect(XmlSerializerSites(module, OpCodes.Call).Count, 1, "DataManager::Deserialize PortXml.Serializer sites");
 

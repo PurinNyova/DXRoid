@@ -12,7 +12,7 @@ namespace PortRuntime
     /// </summary>
     public static class PortXml
     {
-        // Per thread: DataManager loads tables on ~19 threads at once.
+        // DataManager deserializes tables concurrently, so keep each worker's serializers private.
         [ThreadStatic] private static Dictionary<Type, XmlSerializer> _cache;
 
         public static XmlSerializer Serializer(Type type)

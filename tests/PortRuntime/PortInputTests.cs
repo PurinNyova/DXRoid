@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using AMDaemonFake;
 using PortRuntime;
 
@@ -29,6 +31,7 @@ namespace PortRuntime.Tests
                 TestSelectPulse();
                 TestPortConfig();
                 TestPortFs();
+                TestLoadWorkers();
                 TestPortXml();
                 TestAllnetClient();
                 Console.WriteLine("port_input: " + _checks + " checks passed");
@@ -425,8 +428,61 @@ namespace PortRuntime.Tests
                 Check(files.Length == 1 && files[0].EndsWith("Partner.xml"), "file pattern case-insensitive");
                 Check(PortFs.GetFiles(Path.Combine(root, "A000", "partner"), "*.xml", SearchOption.TopDirectoryOnly).Length == 1, "wildcard top-only");
                 Check(PortFs.Matches("music000008.acb", "music??????.acb") && !PortFs.Matches("a.xml.bak", "*.xml"), "pattern anchors");
+
+                var dir = Path.Combine(root, "A000", "partner");
+                var nested = Directory.CreateDirectory(Path.Combine(dir, "partner000002", "nested"));
+                var duplicate = Path.Combine(nested.FullName, "Partner.xml");
+                File.WriteAllText(duplicate, "x");
+                File.WriteAllText(Path.Combine(nested.FullName, "extra.XmL"), "x");
+                File.WriteAllText(Path.Combine(dir, "README"), "x");
+                foreach (var depth in new[] { SearchOption.TopDirectoryOnly, SearchOption.AllDirectories })
+                foreach (var pattern in new[] { "PARTNER.XML", "*.xml", "Partner*.x?l", "*", "*.missing" })
+                {
+                    var expected = Directory.GetFiles(dir, "*", depth)
+                        .Where(f => PortFs.Matches(Path.GetFileName(f), pattern)).ToArray();
+                    var actual = PortFs.GetFiles(dir, pattern, depth);
+                    Check(actual.SequenceEqual(expected), "path spelling and order: " + depth + " " + pattern);
+                }
+                var both = PortFs.GetFiles(dir, "partner.xml", SearchOption.AllDirectories);
+                Check(both.Length == 2 && both.Contains(duplicate), "same basename in different folders");
+                System.Threading.Tasks.Parallel.For(0, 8, i =>
+                {
+                    if (!PortFs.GetFiles(dir, "partner.xml", SearchOption.AllDirectories).SequenceEqual(both))
+                        throw new Exception("concurrent directory scan changed results");
+                });
+                File.Delete(duplicate);
+                Check(PortFs.GetFiles(dir, "partner.xml", SearchOption.AllDirectories).SequenceEqual(both.Where(f => f != duplicate)), "reload after removal");
+                try
+                {
+                    PortFs.GetFiles(Path.Combine(root, "absent"), "*.xml", SearchOption.AllDirectories);
+                    throw new Exception("missing directory accepted");
+                }
+                catch (DirectoryNotFoundException) { }
             }
             finally { Directory.Delete(root, true); }
+        }
+
+        private static void TestLoadWorkers()
+        {
+            int active = 0, peak = 0;
+            var completed = new int[16];
+            using (var release = new ManualResetEventSlim())
+            {
+                var workers = Enumerable.Range(0, completed.Length).Select(i => PortLoad.CreateWorker(() =>
+                {
+                    lock (completed) peak = Math.Max(peak, ++active);
+                    release.Wait();
+                    lock (completed) { completed[i]++; active--; }
+                })).ToArray();
+                foreach (var worker in workers) worker.Start();
+                bool filled = SpinWait.SpinUntil(() => Volatile.Read(ref active) >= 4, 5000);
+                bool loading = PortLoad.IsLoading;
+                release.Set();
+                foreach (var worker in workers) Check(worker.Join(5000), "loader finished");
+                Check(loading && !PortLoad.IsLoading, "loading cap ends with the last worker");
+                Check(filled && peak == 4, "four concurrent readers");
+                Check(completed.All(n => n == 1), "every loader ran exactly once");
+            }
         }
 
         // Cached serializer must be reused per type and still deserialize every file correctly.

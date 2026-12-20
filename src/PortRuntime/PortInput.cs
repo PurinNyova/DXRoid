@@ -61,6 +61,7 @@ namespace PortRuntime
         // Patched in before InputManager.UpdateTouchPanel() in GameMain.Update; dummy-panel mode logs TpNow and clears it.
         public static void Update()
         {
+            PortBoot.Update();
             Sample();
             PortOverlay.Frame(Time.unscaledDeltaTime * 1000f, _touch);
             PortOverlay.ApplyGraphics();

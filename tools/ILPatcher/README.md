@@ -19,6 +19,10 @@ copies into an output directory, and verifies the result.
 | `j. Network` | `Assembly-CSharp.dll` | `OperationManager::CheckAuth_Proc` drops its `"https://" +` prefix; `NetHttpClient::Create` treats `isTrueDll` as true and leaves `ServerCertificateValidationCallback` null | ALL.Net servers return a full `http://` title-server URI. `Create` blanked the URL unless `Plugins/Cake.dll` hashed to the shipped value (ours is `libCake.so`) and pinned the official certificate. Same as AquaMai's `FixCheckAuth` / Cake hash bypass / `restoreCertificateValidation`. |
 | `c. NormalizePe` | `Assembly-CSharp.dll` | Emits AnyCPU IL-only: `Architecture = I386`, `Attributes = ILOnly`, clears `Required32Bit`/`Preferred32Bit` | The shipped `Assembly-CSharp.dll` is an x64 PE32+ image with COR20 flags `0x0` (machine `0x8664`). Cecil can read it, but the Android Mono player needs a normal AnyCPU IL-only image (machine `0x14c`, COR flags `0x1`). |
 
+At startup, `AssetManager.Initialize` calls `PortBoot.LoadBundles` to raise Unity's loading priority while the bundle requests are active. The game loop restores the previous priority on completion, with a two-minute fallback. `DataManager.AddLoadTask` creates its 16 threads through `PortLoad.CreateWorker` so at most four loaders compete for storage at once. The game still starts and tracks each thread. Verification checks both replacements.
+
+While those workers are loading data, the overlay limits rendering to 30 FPS (or a lower user cap). It applies the latest menu choice again when the last worker exits. The saved graphics settings stay unchanged.
+
 `PortRuntime.dll` (built from `src/PortRuntime`) is copied next to the patched
 assemblies. On Android it returns `<root>/StreamingAssets` / `<root>` where root
 is the first existing of `MAIMAI_PORT_ROOT`, `/sdcard/Android/data/<Application.identifier>/files/game`,

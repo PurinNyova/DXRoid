@@ -66,7 +66,11 @@ namespace PortRuntime
             int g;
             try { g = dxroid_gfx(); }
             catch (Exception) { _off = true; return; }
-            if (g == 0 || g == _gfx) return; // 0: menu hasn't reported yet; keep the game's own settings
+            if (g == 0) return; // menu hasn't reported yet; keep the game's own settings
+            // Override only the effective cap, so the latest menu choice returns when loading ends.
+            if (PortLoad.IsLoading && ((g & 0xff) == 0 || (g & 0xff) > 30))
+                g = (g & ~0xff) | 30;
+            if (g == _gfx) return;
             _gfx = g;
             int fps = g & 0xff, msaa = (g >> 8) & 0xff, pct = (g >> 16) & 0xff;
             // The game's only quality level waits for vsync, which ignores targetFrameRate: drop vsync to cap.
