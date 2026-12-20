@@ -500,8 +500,107 @@ namespace PortRuntime.Tests
                 var row = (XmlRow)a.Deserialize(new StringReader("<XmlRow><id>" + i + "</id><name>n" + i + "</name></XmlRow>"));
                 Check(row.id == i && row.name == "n" + i, "reused serializer deserializes file " + i);
             }
+            TestPortCache();
         }
 
+        // A boot with a valid index replays searches and reads copies; signature changes and reloads use the card.
+        private static void TestPortCache()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "portcache-" + Guid.NewGuid().ToString("N"));
+            var sa = Path.Combine(root, "Sinmai_Data", "StreamingAssets");
+            var music = Path.Combine(sa, "A000", "music");
+            var cache = Path.Combine(root, "cache");
+            var warnings = new List<string>();
+            Action<string> warn = warnings.Add;
+            Func<string[]> search = () => PortFs.GetFiles(music, "Music.xml", SearchOption.AllDirectories);
+            Action finishLoad = () =>
+            {
+                var w = PortLoad.CreateWorker(() => { });
+                w.Start();
+                Check(w.Join(5000), "cache worker finished");
+            };
+            try
+            {
+                foreach (var id in new[] { "m2", "m1" })
+                {
+                    Directory.CreateDirectory(Path.Combine(music, id));
+                    File.WriteAllText(Path.Combine(music, id, "Music.xml"), "<a>" + id + "</a>");
+                }
+                var musicTime = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc); // NTFS updates parent times lazily
+                Action pin = () =>
+                {
+                    Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(music), musicTime);
+                    Directory.SetLastWriteTimeUtc(music, musicTime);
+                };
+                pin();
+                // First boot records results and copies files.
+                PortCache.Start(root, cache, sa, "build1", warn);
+                var first = search();
+                Check(PortFs.DirectoryExists(music) && LoadText(first[0]) == Path.GetFileName(Path.GetDirectoryName(first[0])), "first boot reads the card");
+                finishLoad();
+                Check(File.Exists(Path.Combine(cache, "index.txt")) && warnings.Count == 0, "index saved after the last worker");
+                var copy = Path.Combine(cache, "files", first[0].Substring(root.Length + 1));
+                Check(File.Exists(copy), "copy keeps the relative path");
+
+                // Deep edits are not checked on a valid index: the second boot replays both.
+                File.WriteAllText(copy, "<a>cached</a>");
+                Directory.CreateDirectory(Path.Combine(music, "m3"));
+                File.WriteAllText(Path.Combine(music, "m3", "Music.xml"), "<a>m3</a>");
+                pin(); // as if the file system kept the parent times
+                PortCache.Start(root, cache, sa, "build1", warn);
+                Check(search().SequenceEqual(first) && LoadText(first[0]) == "cached", "valid index replays results and copies");
+                var mutated = search();
+                mutated[0] = "x";
+                Check(search()[0] == first[0], "callers get their own array");
+                finishLoad();
+                Check(search().Length == 3 && LoadText(first[0]) != "cached", "reload after the first load reads the card");
+
+                // A changed second level entry (A000/music) rebuilds everything.
+                pin();
+                Directory.SetLastWriteTimeUtc(music, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+                PortCache.Start(root, cache, sa, "build1", warn);
+                Check(search().Length == 3 && LoadText(first[0]) != "cached", "signature change discards the cache");
+                bool threw = false;
+                try { PortFs.GetFiles(Path.Combine(sa, "absent"), "*.xml", SearchOption.AllDirectories); }
+                catch (DirectoryNotFoundException) { threw = true; }
+                Check(threw, "missing directory still throws with the cache on");
+                finishLoad();
+                PortCache.Start(root, cache, sa, "build1", warn);
+                Check(search().Length == 3, "rebuilt index has the new results");
+                finishLoad();
+                File.WriteAllText(copy, "<a>cached</a>");
+                PortCache.Start(root, cache, sa, "build2", warn);
+                Check(LoadText(first[0]) != "cached", "new build discards the cache");
+                finishLoad();
+                var index = Path.Combine(cache, "index.txt");
+                File.WriteAllLines(index, new[] { File.ReadLines(index).First(), "F\ta\tb\t1\tnope" });
+                File.WriteAllText(copy, "<a>cached</a>");
+                var stale = cache + ".old.1";
+                Directory.CreateDirectory(stale);
+                File.WriteAllText(Path.Combine(stale, "x"), "");
+                PortCache.Start(root, cache, sa, "build2", warn);
+                Check(LoadText(first[0]) != "cached" && warnings.Count == 0, "damaged index rebuilds the cache");
+                finishLoad();
+                Check(SpinWait.SpinUntil(() => !Directory.Exists(stale), 5000), "unfinished old caches are deleted");
+
+                // Unusable cache storage turns the cache off with one warning; loading continues from the card.
+                File.WriteAllText(Path.Combine(root, "blocker"), "");
+                PortCache.Start(root, Path.Combine(root, "blocker", "x"), sa, "build1", warn);
+                Check(search().Length == 3 && LoadText(first[0]) != "cached" && warnings.Count == 1, "cache failure falls back to the card");
+            }
+            finally
+            {
+                PortCache.Finish();
+                try { Directory.Delete(root, true); } catch (Exception) { } // the old cache may still be deleting
+            }
+        }
+
+        private static string LoadText(string file)
+        {
+            var d = new System.Xml.XmlDocument();
+            PortXml.Load(d, file);
+            return d.DocumentElement.InnerText;
+        }
         // ALL.Net PowerOn client in the AMDaemon fake: URL/serial forms, request encoding, reply parsing.
         private static void TestAllnetClient()
         {

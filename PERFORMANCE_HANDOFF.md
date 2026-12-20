@@ -1,6 +1,6 @@
 # DXRoid performance implementation handoff
 
-Task 2 is implemented in [PR #20](https://github.com/PurinNyova/DXRoid/pull/20). The other tasks are proposals from the [original review](https://github.com/PurinNyova/DXRoid/tree/2caa188). Their potential benefits still need device measurements.
+Task 2 is implemented in [PR #20](https://github.com/PurinNyova/DXRoid/pull/20) and the SD card data cache below. The other tasks are proposals from the [original review](https://github.com/PurinNyova/DXRoid/tree/2caa188). Their potential benefits still need device measurements.
 
 The [playability tracker](README.md#playability-tracker) records great in-game performance on x86 Mono and ARM64 IL2CPP, and slow performance on ARMv7 Mono. Both ARM builds play audio with noticeable latency. These are gameplay observations; the startup tests below did not measure audio latency or gameplay frame times.
 
@@ -9,7 +9,7 @@ The [playability tracker](README.md#playability-tracker) records great in-game p
 | Priority | Implementation task | Expected benefit |
 | --- | --- | --- |
 | High | [1. Avoid converting superseded VP9 outputs](#1-avoid-converting-superseded-vp9-outputs) | Less CPU work and memory traffic when frames queue up |
-| Implemented | [2. Startup results](#2-startup-results) | 20% lower median launch-to-data-ready time on the Tab S7 |
+| Implemented | [2. Startup results](#2-startup-results) | Tab S7 launch-to-data-ready median: 3:40 originally, 1:26 with a warm SD card data cache |
 | High | [3. Reduce work per retained video frame](#3-reduce-work-per-retained-video-frame) | Lower playback CPU usage if conversion remains costly |
 | Medium | [4. Avoid duplicate touch hit tests without changing Select](#4-avoid-duplicate-touch-hit-tests-without-changing-select) | Less CPU work during multi-finger input |
 | Medium | [5. Make diagnostics optional in release builds](#5-make-diagnostics-optional-in-release-builds) | Fewer locks and lookups in release builds |
@@ -19,7 +19,7 @@ The [playability tracker](README.md#playability-tracker) records great in-game p
 ## Start here
 
 1. Reproduce the decoder test in task 1 and record how often real playback drains multiple frames. This is the strongest confirmed example of wasted work.
-2. For further startup work, use the results in task 2 as a baseline. Measure storage reads and XML deserialization separately before choosing a cache.
+2. For further startup work, start with asset bundle loading (about 43 s). Like the XML data, its 13,282 bundle files sit behind Android's SD card FUSE daemon.
 3. Keep each change independently testable. Run the relevant checks below and report before/after results, device, build, workload and any untested paths. Priority reflects investigation order, not measured speedup.
 
 ## 1. Avoid converting superseded VP9 outputs
@@ -59,7 +59,18 @@ Each run used the same data, mods off, 120 FPS, 2× MSAA and 75% resolution. The
 - [PortLoad](src/PortRuntime/PortLoad.cs) limits active loaders to four while the game retains its 16 threads. The [overlay](src/PortRuntime/PortOverlay.cs) caps rendering at 30 FPS during data loading. All three runs returned to 120 FPS afterward.
 - [PortBoot](src/PortRuntime/PortBoot.cs) temporarily raises Unity's background loading priority. Bundle loading took 42.86 and 43.27 seconds in the two runs with timing markers, versus a 52.07-second baseline median. Both restored the previous priority. The loading animation was less smooth. The original 16 bundle slots and three two-second startup waits remain unchanged.
 
-**Deferred:** Caching XML metadata on internal storage or persisting deserialized tables could reduce repeat launch times. Neither approach has been tested. Any cache must invalidate stale entries when data changes, including on reload.
+### SD card data cache
+
+Every file system call the app makes on the SD card goes through Android's MediaProvider FUSE daemon. In-app probes on the Tab S7 measured a full `readdir` walk of `StreamingAssets` at 99.5 s and a `stat` of its 17,849 XML files at 104.1 s, against 0.5 s for `find` from `adb shell`. During data loading the daemon used about 250% CPU while the game used about 50%, and directory searches covered 72–93 s of the 94–122 s data phase. Copying only the XML files to app storage was not enough: two warm runs still took 94.33 and 104.92 s.
+
+[PortCache](src/PortRuntime/PortCache.cs) therefore records the first data load's `Directory.Exists`/`GetFiles` results along with the XML copies in `Android/data/<package>/cache/xml`. Later launches replay both without touching the card. The cache rebuilds automatically when the APK, data folder, or any entry in the top two levels of `StreamingAssets` changes size or timestamp. Edits deeper down, such as replacing one `Music.xml` in an existing folder, need **Clear cache** in Android's app settings. Data reloads after the first load still read the card.
+
+| PR #20 build plus cache | Launch-to-data-ready times | Median | Median data loading |
+|---|---|---:|---:|
+| Cache rebuild (first launch, or after a data change) | 211.09 s, 189.08 s | 200.09 s | 134.61 s |
+| Warm cache | 87.05 s, 86.25 s, 82.30 s | 86.25 s | 16.13 s |
+
+Compared with PR #20 (176.29 s), warm launches are **90.04 s (51.1%) faster**. A rebuild launch took 13–35 s longer than PR #20. The second rebuild followed `touch A000/music` and confirmed automatic invalidation. All five runs matched baseline result counts and ordered path hashes across 63 searches. Warm launches peaked at 1,243–1,258 MiB RSS versus 1,119–1,135 MiB for PR #20, and the cache uses 195 MB of app storage. Frame-time p95 during the shorter data phase rose to 53–56 ms.
 
 ## 3. Reduce work per retained video frame
 

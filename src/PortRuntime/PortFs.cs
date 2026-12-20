@@ -14,10 +14,15 @@ namespace PortRuntime
     {
         public static bool DirectoryExists(string path)
         {
-            return ResolveDir(path) != null;
+            return PortCache.DirectoryExists(path, () => ResolveDir(path) != null);
         }
 
         public static string[] GetFiles(string path, string pattern, SearchOption option)
+        {
+            return PortCache.GetFiles(path, pattern, option, () => Search(path, pattern, option));
+        }
+
+        private static string[] Search(string path, string pattern, SearchOption option)
         {
             var dir = ResolveDir(path);
             if (dir == null)
