@@ -15,6 +15,7 @@
     <Compile Include="..\..\src\PortRuntime\PortInputState.cs" Link="PortInputState.cs" />
     <Compile Include="..\..\src\PortRuntime\PortConfig.cs" Link="PortConfig.cs" />
     <Compile Include="..\..\src\PortRuntime\PortFs.cs" Link="PortFs.cs" />
+    <Compile Include="..\..\src\PortRuntime\PortLoad.cs" Link="PortLoad.cs" />
     <Compile Include="..\..\src\PortRuntime\PortXml.cs" Link="PortXml.cs" />
     <Compile Include="..\..\src\AMDaemonFake\AllnetClient.cs" Link="AllnetClient.cs" />
   </ItemGroup>
