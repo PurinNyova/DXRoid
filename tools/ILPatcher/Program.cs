@@ -243,6 +243,8 @@ internal static class Program
             "PortRuntime.PortLoad", "CreateWorker", 16);
         Replace("AssetManager", "Initialize", OpCodes.Callvirt, "System.Void AssetBundleManager::LoadAllAssetBundle()",
             "PortRuntime.PortBoot", "LoadBundles", 1);
+        Replace("Manager.DataManager", "Deserialize", OpCodes.Callvirt, "System.Void System.Xml.XmlDocument::Load(System.String)",
+            "PortRuntime.PortXml", "Load", 1);
 
         void Replace(string type, string method, OpCode op, string original, string target, string name, int count)
         {

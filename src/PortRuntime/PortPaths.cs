@@ -48,6 +48,12 @@ namespace PortRuntime
             Directory.SetCurrentDirectory(Root);
             PortConfig.ReloadFromCurrentDirectory();
             UnityEngine.Debug.Log("[PortRuntime] root=" + Root + " cwd=" + Directory.GetCurrentDirectory());
+            if (!Root.Contains("/Android/data/" + Application.identifier + "/")) // data already in app storage
+            {
+                var apk = new FileInfo(Application.dataPath); // base.apk: a reinstall invalidates the cache
+                PortCache.Start(Root, Application.temporaryCachePath + "/xml", StreamingAssetsPath,
+                    apk.Length + ":" + apk.LastWriteTimeUtc.Ticks, UnityEngine.Debug.LogWarning);
+            }
             // The game swallows ini read errors and falls back to cabinet defaults (Target=1), so surface them here.
             try { File.ReadAllText("mai2.ini"); }
             catch (Exception e) { UnityEngine.Debug.LogError("[PortRuntime] cannot read mai2.ini: " + e.GetType().Name + ": " + e.Message); }
