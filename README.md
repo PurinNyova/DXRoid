@@ -182,7 +182,12 @@ Then put the card in the device, open DXRoid, tap **Grant "All files access"** a
 The data folder (whichever you use) is where the ini file, `options/`, `<Game>_Data/StreamingAssets` and `Errorlog/` (crash reports) live.
 ### 7. Launch
 
-Open the app from the launcher, or:
+On the start screen, tap **Settings** under a data folder or **Settings for this path** for a custom folder. **Save** updates only that folder's `mai2.ini` for the next launch. **Cancel** leaves it unchanged. Tap the folder to play.
+
+- **Tracks in normal mode:** `0` uses the game default. Choose `1` to `6` to override it (`MaxTrack`). Other modes use their own rules.
+- **Open all charts**, **AutoPlay (test mode)** and **Debug display** control `AllOpen`, `AutoPlay` and `DebugDisp` in `[Debug]`. Free Play is always on.
+
+To open the launcher via ADB:
 
 ```powershell
 & $adb -s <serial> shell am start -n <app id>/dxroid.LauncherActivity        # data-folder picker, then the game
