@@ -31,6 +31,8 @@ tools\ILPatcher\bin\Release\net10.0\ILPatcher.exe --verify work\patched-managed 
 
 # Host tests (no game needed)
 dotnet run --project tests\PortRuntime -c Release
+javac --release 8 -d work\launcher-tests src\launcher\dxroid\Mai2Ini.java tests\launcher\Mai2IniTest.java
+java -ea -cp work\launcher-tests dxroid.Mai2IniTest
 
 # Native bridge self-check
 cmd /c "\"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat\" >nul && cl /nologo /W3 /std:c11 /experimental:c11atomics src\native\tests\dxroid_bridge_test.c /Fe:work\dxroid_bridge_test.exe /Fo:work\ && work\dxroid_bridge_test.exe"

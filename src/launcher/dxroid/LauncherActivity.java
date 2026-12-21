@@ -3,6 +3,7 @@ package dxroid;
 
 import android.animation.ObjectAnimator;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -24,7 +25,9 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -99,12 +102,15 @@ public class LauncherActivity extends Activity {
 
         LinearLayout data = Kawaii.card(this);
         data.addView(cardTitle("\u2605", "Game data"));
-        data.addView(hint("Tap a folder that has " + MARKER + " to start."));
+        data.addView(hint("Tap Settings to edit mai2.ini, or tap a folder to play."));
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         data.addView(list);
         custom = labeled(data, "Or type a path", prefs().getString("root", ""), "/storage/emulated/0/DXRoid",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        Button settings = Kawaii.chip(this, "Settings for this path");
+        settings.setOnClickListener(v -> gameSettings(custom.getText().toString().trim()));
+        data.addView(settings, gap(10));
         col.addView(data, gap(16));
 
         Button go = Kawaii.pill(this, "Let's play!  \u266A", Kawaii.PINK);
@@ -223,6 +229,10 @@ public class LauncherActivity extends Activity {
         r.addView(t, lp);
 
         if (ok) {
+            Button settings = Kawaii.chip(this, "Settings");
+            settings.setContentDescription("Game settings for " + path);
+            settings.setOnClickListener(v -> gameSettings(path));
+            t.addView(settings, gap(6));
             TextView play = Kawaii.text(this, "PLAY", 12, Color.WHITE, false);
             play.setTypeface(Kawaii.BLACK);
             play.setPadding(px(14), px(6), px(14), px(6));
@@ -233,6 +243,66 @@ public class LauncherActivity extends Activity {
         r.setEnabled(ok);
         r.setAlpha(ok ? 1f : 0.65f);
         return r;
+    }
+
+    private Switch setting(LinearLayout parent, String label, boolean enabled) {
+        Switch toggle = Kawaii.toggle(this, label);
+        toggle.setChecked(enabled);
+        toggle.setMinHeight(px(48));
+        parent.addView(toggle, gap(0));
+        return toggle;
+    }
+
+    private void gameSettings(String path) {
+        if (path.isEmpty() || !new File(path, MARKER).isDirectory()) {
+            say("Choose a game data folder first.");
+            return;
+        }
+        Mai2Ini ini;
+        try {
+            ini = new Mai2Ini(new File(path, "mai2.ini").toPath());
+        } catch (IOException | SecurityException e) {
+            say("Cannot read mai2.ini: " + e.getMessage());
+            return;
+        }
+
+        LinearLayout panel = Kawaii.card(this);
+        panel.addView(cardTitle("\u266A", "Game settings"));
+        panel.addView(hint(path + "/mai2.ini"));
+        panel.addView(Kawaii.text(this, "Free Play is always on", 14, Kawaii.PLUM, true), gap(16));
+        int original = ini.get("MaxTrack");
+        EditText tracks = labeled(panel, "Tracks in normal mode", Integer.toString(original), "0", InputType.TYPE_CLASS_NUMBER);
+        tracks.setContentDescription("Tracks in normal mode");
+        tracks.setSelectAllOnFocus(true);
+        panel.addView(hint("0 uses the game default. Choose 1 to 6 to override it."), gap(4));
+        Switch allOpen = setting(panel, "Open all charts", ini.get("AllOpen") != 0);
+        Switch autoPlay = setting(panel, "AutoPlay (test mode)", ini.get("AutoPlay") != 0);
+        Switch debugDisp = setting(panel, "Debug display", ini.get("DebugDisp") != 0);
+        TextView error = Kawaii.text(this, "", 13, Kawaii.RED, true);
+        error.setVisibility(View.GONE);
+        error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        panel.addView(error);
+        ScrollView content = new ScrollView(this);
+        content.addView(panel);
+        AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setView(content).setNegativeButton("Cancel", null).setPositiveButton("Save", null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String value = tracks.getText().toString().trim();
+            if (!value.equals(Integer.toString(original)) && !value.matches("[0-6]")) {
+                tracks.setError("Enter a number from 0 to 6");
+                tracks.requestFocus();
+                return;
+            }
+            try {
+                ini.save(Integer.parseInt(value), allOpen.isChecked(), autoPlay.isChecked(), debugDisp.isChecked());
+                dialog.dismiss();
+                Toast.makeText(this, "Settings saved for the next launch", Toast.LENGTH_SHORT).show();
+            } catch (IOException | SecurityException e) {
+                error.setText("Cannot save mai2.ini: " + e.getMessage());
+                error.setVisibility(View.VISIBLE);
+                content.post(() -> content.fullScroll(View.FOCUS_DOWN));
+            }
+        });
     }
 
     // network.ini keys the start screen edits, in field order.
