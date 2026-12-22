@@ -1,10 +1,11 @@
 # One-command build kit: README "Manual setup" steps 3-5 for your own game copy (1.65 JAP base game).
-#   pwsh tools\build_all.ps1 -Package <game Package dir> [-Targets x86,armv7,arm64]
+#   pwsh tools\build_all.ps1 -Package <game Package dir> [-Targets x86,armv7,arm64] [-Astc]
 # Needs the toolchain from README step 2 under work\ (plus work\unity-editor and NDK r16b for arm64).
 # Output: work\apk\dxroid-<target>.apk. They contain your game files: keep them to your own devices.
 param(
     [Parameter(Mandatory)][string]$Package,
-    [string[]]$Targets = @('x86', 'armv7', 'arm64')
+    [string[]]$Targets = @('x86', 'armv7', 'arm64'),
+    [switch]$Astc
 )
 $ErrorActionPreference = 'Stop'
 $Targets = $Targets -split ','  # pwsh -File passes "x86,arm64" as one string
@@ -39,14 +40,16 @@ try {
 
     # Step 5: native shims (all ABIs) and one APK per target.
     Run 'native shims' { pwsh -File tools\build_native.ps1 }
+    $textureArgs = @()
+    if ($Astc) { $textureArgs += '-Astc' }
     foreach ($t in $Targets) {
         $out = "work\apk\dxroid-$t.apk"
         switch ($t) {
-            'x86'   { Run "APK $t" { pwsh -File tools\assemble_apk.ps1 -Package $Package -Backend mono -Abi x86 -Out $out } }
-            'armv7' { Run "APK $t" { pwsh -File tools\assemble_apk.ps1 -Package $Package -Backend mono -Abi armeabi-v7a -Out $out } }
+            'x86'   { Run "APK $t" { pwsh -File tools\assemble_apk.ps1 -Package $Package -Backend mono -Abi x86 -Out $out @textureArgs } }
+            'armv7' { Run "APK $t" { pwsh -File tools\assemble_apk.ps1 -Package $Package -Backend mono -Abi armeabi-v7a -Out $out @textureArgs } }
             'arm64' {
                 Run 'IL2CPP arm64' { pwsh -File tools\build_il2cpp.ps1 -Package $Package -Abi arm64-v8a }
-                Run "APK $t" { pwsh -File tools\assemble_apk.ps1 -Package $Package -Backend il2cpp -Abi arm64-v8a -Out $out }
+                Run "APK $t" { pwsh -File tools\assemble_apk.ps1 -Package $Package -Backend il2cpp -Abi arm64-v8a -Out $out @textureArgs }
             }
         }
     }

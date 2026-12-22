@@ -32,7 +32,7 @@
   button:enabled:active { filter: brightness(.9); }
   button:disabled { opacity: .48; cursor: default; }
   input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; }
-  .targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 9px; }
   .targets label { display: grid; grid-template-columns: 16px 1fr; align-content: start; gap: 4px 9px; padding: 11px 12px; background: #282832; font-weight: 600; }
   .targets label:hover { border-color: #898998; }
   .targets label:has(:checked) { border-color: var(--pink); background: #392836; }
@@ -76,6 +76,7 @@
     <label><input type="checkbox" name="t" value="armv7"><div>ARMv7 <span>· Mono</span></div><small>Older 32-bit devices. Supports mods.</small></label>
     <label><input type="checkbox" name="t" value="x86"><div>x86 <span>· Mono</span></div><small>MuMu emulator.</small></label>
   </div>
+  <label><input type="checkbox" id="astc"><span>Use ASTC 4×4 textures (experimental) <small>· Can reduce GPU memory use. Enable only if every selected device supports ASTC.</small></span></label>
 </section>
 <section>
   <h2><b>3</b>Game data</h2>
@@ -101,7 +102,7 @@
 <script>
 const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
-const fields = ['pkg', 'out', 'mkdata', 'nomovies'];
+const fields = ['pkg', 'out', 'mkdata', 'nomovies', 'astc'];
 const targets = () => [...document.querySelectorAll('input[name=t]:checked')].map((e) => e.value);
 let missing = 0, lastCr = false;
 
@@ -153,7 +154,7 @@ $('go').onclick = async () => {
   if ($('mkdata').checked && !out) return alert('Pick where the data folder should go, or untick step 3.');
   const jobs = [];
   if (missing) jobs.push(['fetch_toolchain', t.includes('arm64') ? ['-Il2cpp'] : []]);
-  jobs.push(['build_all', ['-Package', pkg, '-Targets', t.join(',')]]);
+  jobs.push(['build_all', ['-Package', pkg, '-Targets', t.join(','), ...($('astc').checked ? ['-Astc'] : [])]]);
   if ($('mkdata').checked) jobs.push(['make_data_folder', ['-Package', pkg, '-Out', out, ...($('nomovies').checked ? ['-NoMovies'] : [])]]);
 
   $('go').disabled = true; $('cancel').disabled = false;

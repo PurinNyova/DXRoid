@@ -12,6 +12,7 @@ param(
     [string]$Out = "$PSScriptRoot\..\work\apk\maimai-port.apk",
     [string]$AppId = 'com.maimaiport.sdez',
     [string]$Abi = 'armeabi-v7a',
+    [switch]$Astc, # experimental: requires GL_KHR_texture_compression_astc_ldr
     [ValidateSet('mono', 'il2cpp')][string]$Backend = 'mono'  # il2cpp needs tools/build_il2cpp.ps1 first; no mods
 )
 $ErrorActionPreference = 'Stop'
@@ -40,6 +41,10 @@ New-Item -ItemType Directory -Force "$data\Managed", "$stage\lib\$Abi", "$stage\
 
 # 1. Data: retargeted serialized files + Android engine resources.
 Copy-Item "$root\work\apk-data\Data\*" $data -Recurse
+if ($Astc) {
+    uv run --script "$root\tools\stage_astc.py"
+    if ($LASTEXITCODE) { throw 'ASTC texture conversion failed' }
+}
 Copy-Item -LiteralPath "$unity\Data\unity default resources" "$data\unity default resources"
 
 if ($Backend -eq 'mono') {

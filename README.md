@@ -35,6 +35,8 @@ Releases are **build kits**, not APKs. An APK holds the game's code and assets, 
 
 **Easiest: DXRoid Setup (GUI).** Put `dxroid-setup.exe` from the release inside the unzipped source folder and run it. Point it at your game's `Package` folder, tick the builds you want, pick where the data folder goes (e.g. your microSD card) and press **Go**. It downloads any missing tools into `work\` (portable, nothing is installed system-wide; several GB), builds the APKs and makes the data folder. Build it yourself with `cargo build --release` in `tools\dxroid-setup` (needs Rust and the MSVC build tools).
 
+**Optional: ASTC textures (experimental).** In Setup, check **Use ASTC 4×4 textures** or pass `-Astc` to `build_all.ps1` to reduce GPU memory use on compatible devices. This converts the BC7 textures in each selected APK and leaves the SD card data unchanged. Conversion adds build time and may introduce compression artifacts. Leave it off if you're unsure whether every target supports ASTC LDR.
+
 By hand:
 
 1. Download the release's source zip (or clone at its tag).
