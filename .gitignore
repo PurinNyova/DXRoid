@@ -6,3 +6,4 @@ upstream/
 __pycache__/
 target/
 tools/dxroid-setup/gen/
+tools/dxroid-setup/ui/dxroid.svg

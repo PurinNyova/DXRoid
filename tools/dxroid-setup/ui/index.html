@@ -4,53 +4,99 @@
 <meta charset="utf-8">
 <title>DXRoid Setup</title>
 <style>
-  :root { color-scheme: dark; --acc: #e85d9c; }
-  body { font: 14px "Segoe UI", sans-serif; margin: 0; padding: 16px 20px; background: #16161c; color: #e8e8ee; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  h2 { font-size: 14px; margin: 18px 0 6px; color: var(--acc); }
-  p.note { margin: 0; color: #9a9aa8; font-size: 12px; }
-  .row { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
-  input[type=text] { flex: 1; padding: 6px 8px; background: #23232c; border: 1px solid #3a3a46; color: inherit; border-radius: 4px; }
-  button { padding: 6px 14px; background: #2e2e3a; color: inherit; border: 1px solid #44445a; border-radius: 4px; cursor: pointer; }
-  button:disabled { opacity: .4; cursor: default; }
-  #go { background: var(--acc); border: 0; font-weight: 600; font-size: 16px; padding: 10px 36px; }
-  label.opt { display: block; margin: 3px 0; }
-  label.opt small { color: #9a9aa8; }
-  #tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 16px; font-size: 13px; }
-  .ok::before { content: "\2714  "; color: #5c5; }
-  .miss::before { content: "\2718  "; color: #e66; }
-  #log { height: 220px; overflow: auto; background: #0d0d11; border: 1px solid #2a2a34; padding: 6px 8px; font: 12px Consolas, monospace; white-space: pre-wrap; margin-top: 8px; }
-  #status { font-weight: 600; }
+  :root { color-scheme: dark; --pink: #ff8ab8; --line: #35353f; --muted: #b5b5c4; accent-color: var(--pink); }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #17171e; color: #f6f5fa; font: 14px/1.4 "Segoe UI Variable", "Segoe UI", sans-serif; }
+  main { flex: 1; overflow: auto; }
+  article, footer { width: min(100%, 1040px); margin: auto; padding: 0 24px; }
+  article { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 16px; }
+  header, h2, label, .row, button, footer { display: flex; align-items: center; gap: 9px; }
+  header { gap: 14px; padding: 15px 0; }
+  h1 { margin: 0 0 2px; font-size: 23px; letter-spacing: -.6px; }
+  p, small, .targets span { margin: 0; color: var(--muted); font-size: 13px; font-weight: 400; }
+  section { background: #202028; padding: 11px 18px; border: 1px solid var(--line); }
+  section:first-of-type { border-radius: 12px 12px 0 0; }
+  section + section { border-top: 0; }
+  section:last-of-type { border-radius: 0 0 12px 12px; }
+  h2 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+  h2 b { background: #402c3c; color: #ffa6cb; border-radius: 50%; font-size: 12px; line-height: 21px; width: 21px; text-align: center; }
+  input, button { font: inherit; color: inherit; }
+  input[type=text], button, .targets label { border-radius: 7px; border: 1px solid #474752; }
+  input[type=text] { min-width: 0; flex: 1; height: 35px; padding: 0 11px; background: #15151c; }
+  input::placeholder { color: #9d9dac; }
+  :focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+  button, label, input[type=checkbox] { cursor: pointer; }
+  button { background: #31313c; padding: 0 15px; min-height: 35px; justify-content: center; font-weight: 600; font-size: 13px; box-shadow: 0 1px 2px #0003; }
+  button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+  button:enabled:hover { filter: brightness(1.16); }
+  button:enabled:active { filter: brightness(.9); }
+  button:disabled { opacity: .48; cursor: default; }
+  input[type=checkbox] { width: 16px; height: 16px; margin: 0; flex: none; }
+  .targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .targets label { display: grid; grid-template-columns: 16px 1fr; align-content: start; gap: 4px 9px; padding: 11px 12px; background: #282832; font-weight: 600; }
+  .targets label:hover { border-color: #898998; }
+  .targets label:has(:checked) { border-color: var(--pink); background: #392836; }
+  .targets small { grid-column: 2; }
+  section label + .row { margin: 9px 0; }
+  #tools { display: grid; grid-template-columns: 1fr 1.35fr; gap: 4px 16px; margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }
+  #tools > div { display: flex; gap: 8px; align-items: baseline; }
+  #tools > div::before { flex: none; text-align: center; width: 16px; border-radius: 50%; font: bold 11px/16px "Segoe UI"; }
+  .ok::before { content: "✓"; background: #203f39; color: #7ce4bd; }
+  .miss::before { content: "↓"; background: #493927; color: #ffcc81; }
+  #log { flex: 1 0 110px; overflow: auto; background: #101016; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 13px/1.45 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #log:empty::before { content: "Build progress will appear here."; color: var(--muted); font: 13px "Segoe UI"; }
+  article > h2 { margin: 14px 0 8px; }
+  footer { padding-block: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  #apks { margin-right: auto; }
+  #go { background: var(--pink); color: #291321; border-color: #ffadd0; min-width: 110px; font-size: 14px; }
+  #status:not(:empty) { flex: 1 0 240px; padding-inline: 8px; font-size: 13px; overflow-wrap: anywhere; max-height: 20vh; overflow: auto; }
+  @media (max-width: 680px) {
+    article, footer { padding-inline: 12px; }
+    .targets, #tools { grid-template-columns: 1fr; }
+    button { padding-inline: 10px; }
+    #go { min-width: 72px; }
+  }
 </style>
 </head>
 <body>
-<h1>DXRoid Setup</h1>
-<p class="note">Builds APKs from <b>your own</b> game copy. The game folder is only read. APKs contain your game files: keep them to your own devices.</p>
-
-<h2>1. Game</h2>
-<div class="row"><input id="pkg" type="text" placeholder="The game's Package folder (has Sinmai_Data, mai2.ini)"><button data-pick="pkg">Browse…</button></div>
-
-<h2>2. Builds</h2>
-<label class="opt"><input type="checkbox" name="t" value="arm64" checked> ARM64 (IL2CPP) <small>almost every phone or tablet since ~2017; fastest; no mods</small></label>
-<label class="opt"><input type="checkbox" name="t" value="armv7"> ARMv7 (Mono) <small>older 32-bit devices; supports mods</small></label>
-<label class="opt"><input type="checkbox" name="t" value="x86"> x86 (Mono) <small>the MuMu emulator</small></label>
-
-<h2>3. Game data folder</h2>
-<label class="opt"><input type="checkbox" id="mkdata" checked> Also make the data folder to copy to the device <small>(e.g. straight onto the microSD card as G:\DXRoid)</small></label>
-<div class="row"><input id="out" type="text" placeholder="Output folder, e.g. G:\DXRoid"><button data-pick="out">Browse…</button></div>
-<label class="opt"><input type="checkbox" id="nomovies"> Skip movies <small>~11 GB instead of ~66 GB; song backgrounds stay black</small></label>
-
-<h2>4. Toolchain</h2>
-<p class="note">Missing items are downloaded into the kit's work\ folder on Go (several GB, nothing is installed system-wide).</p>
-<div id="tools">checking…</div>
-
-<div class="row" style="margin-top:16px">
-  <button id="go">Go</button>
-  <button id="cancel" disabled>Cancel</button>
-  <button id="apks">Open APK folder</button>
-  <span id="status"></span>
-</div>
+<main><article>
+<header>
+  <img src="dxroid.svg" width="48" height="48" alt="">
+  <div><h1>DXRoid Setup</h1>
+  <p>Build APKs from your own copy. Your game folder stays unchanged. Keep APKs on your own devices.</p></div>
+</header>
+<section>
+  <h2><b>1</b><label for="pkg">Game folder</label></h2>
+  <div class="row"><input id="pkg" type="text" placeholder="Package folder containing Sinmai_Data and mai2.ini"><button data-pick="pkg"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="folder" d="M2 6h7l3 3h10v11H2z"/></svg>Browse…</button></div>
+</section>
+<section>
+  <h2><b>2</b>Builds</h2>
+  <div class="targets">
+    <label><input type="checkbox" name="t" value="arm64" checked><div>ARM64 <span>· IL2CPP</span></div><small>Most phones and tablets since 2017. Fastest, no mods.</small></label>
+    <label><input type="checkbox" name="t" value="armv7"><div>ARMv7 <span>· Mono</span></div><small>Older 32-bit devices. Supports mods.</small></label>
+    <label><input type="checkbox" name="t" value="x86"><div>x86 <span>· Mono</span></div><small>MuMu emulator.</small></label>
+  </div>
+</section>
+<section>
+  <h2><b>3</b>Game data</h2>
+  <label><input type="checkbox" id="mkdata" checked>Create a data folder to copy to your device</label>
+  <div class="row"><input id="out" type="text" aria-label="Data output folder" placeholder="Output folder, e.g. G:\DXRoid on your microSD card"><button data-pick="out"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#folder"/></svg>Browse…</button></div>
+  <label><input type="checkbox" id="nomovies"><span>Skip movies <small>· About 11 GB instead of 66 GB. Song backgrounds stay black.</small></span></label>
+</section>
+<section>
+  <h2><b>4</b>Build tools</h2>
+  <p>Press Go to download missing tools into the kit’s work\ folder (up to several GB). Nothing is installed system-wide.</p>
+  <div id="tools">Checking tools…</div>
+</section>
+<h2>Build log</h2>
 <div id="log"></div>
+</article></main>
+<footer>
+  <button id="apks"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#folder"/></svg>Open APK folder</button>
+  <span id="status" role="status"></span>
+  <button id="cancel" disabled>Cancel</button>
+  <button id="go">Go <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+</footer>
 
 <script>
 const { invoke } = window.__TAURI__.core;
