@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DXRoid Setup</title>
+<style>
+  :root { color-scheme: dark; --acc: #e85d9c; }
+  body { font: 14px "Segoe UI", sans-serif; margin: 0; padding: 16px 20px; background: #16161c; color: #e8e8ee; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 18px 0 6px; color: var(--acc); }
+  p.note { margin: 0; color: #9a9aa8; font-size: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+  input[type=text] { flex: 1; padding: 6px 8px; background: #23232c; border: 1px solid #3a3a46; color: inherit; border-radius: 4px; }
+  button { padding: 6px 14px; background: #2e2e3a; color: inherit; border: 1px solid #44445a; border-radius: 4px; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  #go { background: var(--acc); border: 0; font-weight: 600; font-size: 16px; padding: 10px 36px; }
+  label.opt { display: block; margin: 3px 0; }
+  label.opt small { color: #9a9aa8; }
+  #tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 16px; font-size: 13px; }
+  .ok::before { content: "\2714  "; color: #5c5; }
+  .miss::before { content: "\2718  "; color: #e66; }
+  #log { height: 220px; overflow: auto; background: #0d0d11; border: 1px solid #2a2a34; padding: 6px 8px; font: 12px Consolas, monospace; white-space: pre-wrap; margin-top: 8px; }
+  #status { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>DXRoid Setup</h1>
+<p class="note">Builds APKs from <b>your own</b> game copy. The game folder is only read. APKs contain your game files: keep them to your own devices.</p>
+
+<h2>1. Game</h2>
+<div class="row"><input id="pkg" type="text" placeholder="The game's Package folder (has Sinmai_Data, mai2.ini)"><button data-pick="pkg">Browse…</button></div>
+
+<h2>2. Builds</h2>
+<label class="opt"><input type="checkbox" name="t" value="arm64" checked> ARM64 (IL2CPP) <small>almost every phone or tablet since ~2017; fastest; no mods</small></label>
+<label class="opt"><input type="checkbox" name="t" value="armv7"> ARMv7 (Mono) <small>older 32-bit devices; supports mods</small></label>
+<label class="opt"><input type="checkbox" name="t" value="x86"> x86 (Mono) <small>the MuMu emulator</small></label>
+
+<h2>3. Game data folder</h2>
+<label class="opt"><input type="checkbox" id="mkdata" checked> Also make the data folder to copy to the device <small>(e.g. straight onto the microSD card as G:\DXRoid)</small></label>
+<div class="row"><input id="out" type="text" placeholder="Output folder, e.g. G:\DXRoid"><button data-pick="out">Browse…</button></div>
+<label class="opt"><input type="checkbox" id="nomovies"> Skip movies <small>~11 GB instead of ~66 GB; song backgrounds stay black</small></label>
+
+<h2>4. Toolchain</h2>
+<p class="note">Missing items are downloaded into the kit's work\ folder on Go (several GB, nothing is installed system-wide).</p>
+<div id="tools">checking…</div>
+
+<div class="row" style="margin-top:16px">
+  <button id="go">Go</button>
+  <button id="cancel" disabled>Cancel</button>
+  <button id="apks">Open APK folder</button>
+  <span id="status"></span>
+</div>
+<div id="log"></div>
+
+<script>
+const { invoke } = window.__TAURI__.core;
+const $ = (id) => document.getElementById(id);
+const fields = ['pkg', 'out', 'mkdata', 'nomovies'];
+const targets = () => [...document.querySelectorAll('input[name=t]:checked')].map((e) => e.value);
+let missing = 0, lastCr = false;
+
+// Remember the form between runs.
+const saved = JSON.parse(localStorage.getItem('form') || '{}');
+for (const f of fields) if (f in saved) $(f)[$(f).type === 'checkbox' ? 'checked' : 'value'] = saved[f];
+if (saved.t) document.querySelectorAll('input[name=t]').forEach((e) => (e.checked = saved.t.includes(e.value)));
+function save() {
+  const s = { t: targets() };
+  for (const f of fields) s[f] = $(f).type === 'checkbox' ? $(f).checked : $(f).value;
+  localStorage.setItem('form', JSON.stringify(s));
+}
+
+function log(line, cr = false) {
+  const el = $('log');
+  if (lastCr && el.lastChild) el.removeChild(el.lastChild);
+  el.appendChild(document.createTextNode(line + '\n'));
+  lastCr = cr;
+  el.scrollTop = el.scrollHeight;
+}
+window.__TAURI__.event.listen('log', (e) => log(e.payload.line, e.payload.cr));
+
+async function check() {
+  try {
+    const items = await invoke('check', { il2cpp: targets().includes('arm64') });
+    missing = items.filter((i) => !i.ok).length;
+    $('tools').innerHTML = '';
+    for (const i of items) {
+      const d = document.createElement('div');
+      d.className = i.ok ? 'ok' : 'miss';
+      d.textContent = i.name;
+      $('tools').appendChild(d);
+    }
+  } catch (e) { $('tools').textContent = String(e); }
+}
+
+document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = async () => {
+  const p = await window.__TAURI__.dialog.open({ directory: true });
+  if (p) { $(b.dataset.pick).value = p; save(); }
+}));
+document.querySelectorAll('input').forEach((e) => (e.onchange = () => { save(); if (e.name === 't') check(); }));
+$('apks').onclick = () => invoke('open_dir', { path: 'work\\apk' }).catch((e) => log(String(e)));
+$('cancel').onclick = () => invoke('cancel');
+
+$('go').onclick = async () => {
+  const pkg = $('pkg').value.trim(), t = targets(), out = $('out').value.trim();
+  if (!pkg) return alert('Pick the game\'s Package folder first.');
+  if (!t.length) return alert('Pick at least one build.');
+  if ($('mkdata').checked && !out) return alert('Pick where the data folder should go, or untick step 3.');
+  const jobs = [];
+  if (missing) jobs.push(['fetch_toolchain', t.includes('arm64') ? ['-Il2cpp'] : []]);
+  jobs.push(['build_all', ['-Package', pkg, '-Targets', t.join(',')]]);
+  if ($('mkdata').checked) jobs.push(['make_data_folder', ['-Package', pkg, '-Out', out, ...($('nomovies').checked ? ['-NoMovies'] : [])]]);
+
+  $('go').disabled = true; $('cancel').disabled = false;
+  $('status').textContent = 'Working… (the first build takes a while)';
+  $('log').textContent = ''; lastCr = false;
+  try {
+    const code = await invoke('run', { jobs });
+    $('status').textContent = code === 0 ? 'Done! Install the APK from the APK folder, then copy the data folder to the device.' : `Failed (exit ${code}). See the log above.`;
+  } catch (e) {
+    $('status').textContent = String(e);
+  }
+  $('go').disabled = false; $('cancel').disabled = true;
+  check();
+};
+
+invoke('root').then(check, (e) => { $('tools').textContent = e; $('go').disabled = true; });
+</script>
+</body>
+</html>
