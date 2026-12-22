@@ -9,11 +9,11 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
+import android.graphics.DashPathEffect;
 import android.graphics.Matrix;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -21,6 +21,7 @@ import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.animation.OvershootInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
@@ -258,28 +259,43 @@ final class Kawaii {
         return p;
     }
 
-    /** The app mark: a pink disc with the eight ring buttons around a heart, like the cabinet from the front. */
+    // The "D" of assets/dxroid.svg in its 48-unit box.
+    private static final Path D = new Path();
+    static {
+        D.moveTo(17, 14);
+        D.lineTo(25, 14);
+        D.arcTo(15, 14, 35, 34, -90, 180, false);
+        D.lineTo(13, 34);
+        D.lineTo(16, 29);
+        D.lineTo(25, 29);
+        D.arcTo(20, 19, 30, 29, 90, -180, false);
+        D.lineTo(14, 19);
+        D.close();
+    }
+
+    /** The app mark (assets/dxroid.svg): a dark disc, a dashed ring of the eight cabinet buttons and a D. r is half the 48-unit box. */
     static void drawMark(Canvas c, Paint p, float cx, float cy, float r, float spinDeg) {
+        float k = r / 24;
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r, PINK_SOFT, PINK_DEEP, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, r, p);
-        p.setShader(null);
-        float ring = r * 0.7f;
+        p.setColor(0xFF392836);
+        c.drawCircle(cx, cy, 21 * k, p);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(r * 0.08f);
-        p.setColor(0xE6FFFFFF);
-        c.drawCircle(cx, cy, ring, p);
+        p.setStrokeWidth(4 * k);
+        p.setColor(0xFFFF8AB8);
+        p.setPathEffect(new DashPathEffect(new float[] {14 * k, 2.49f * k}, 0));
+        c.save();
+        c.rotate(spinDeg, cx, cy);
+        c.drawCircle(cx, cy, 21 * k, p);
+        c.restore();
+        p.setPathEffect(null);
         p.setStyle(Paint.Style.FILL);
-        for (int i = 0; i < 8; i++) {
-            double a = Math.toRadians(spinDeg + 22.5 + 45 * i);
-            float x = cx + (float) Math.sin(a) * ring, y = cy - (float) Math.cos(a) * ring;
-            p.setColor(Color.WHITE);
-            c.drawCircle(x, y, r * 0.12f, p);
-            p.setColor(i % 2 == 0 ? PINK : LAVENDER);
-            c.drawCircle(x, y, r * 0.06f, p);
-        }
-        p.setColor(Color.WHITE);
-        c.drawPath(heart(cx, cy + r * 0.03f, r * 0.66f), p);
+        p.setColor(0xFFFFACD0);
+        Matrix m = new Matrix();
+        m.setScale(k, k);
+        m.postTranslate(cx - 24 * k, cy - 24 * k);
+        Path d = new Path();
+        D.transform(m, d);
+        c.drawPath(d, p);
     }
 
     /** Launcher wallpaper: two faint cabinet rings turning in the corners and hearts/twinkles drifting up. */
@@ -338,7 +354,13 @@ final class Kawaii {
         Mark(Context c, boolean spin) {
             super(c);
             this.spin = spin;
-            setBackground(oval(PINK_DEEP)); // outline for the elevation shadow; the mark covers it
+            setOutlineProvider(new ViewOutlineProvider() { // elevation shadow follows the ring's outer edge
+                @Override
+                public void getOutline(View v, Outline o) {
+                    int w = v.getWidth(), h = v.getHeight(), s = Math.min(w, h) * 23 / 48;
+                    o.setOval(w / 2 - s, h / 2 - s, w / 2 + s, h / 2 + s);
+                }
+            });
             shadow(this, PINK_DEEP);
         }
 

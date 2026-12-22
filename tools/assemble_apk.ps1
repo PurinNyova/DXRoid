@@ -83,6 +83,7 @@ if ($LASTEXITCODE) { throw 'd8 failed' }
 # 5. Manifest + resources
 $res = "$root\work\apk\res"; Remove-Item -Recurse -Force $res -ErrorAction SilentlyContinue
 Copy-Item -LiteralPath "$unity\Apk\res" $res -Recurse
+Copy-Item "$root\src\launcher\res\*" $res -Recurse -Force  # our app icon over Unity's
 (Get-Content "$res\values\strings.xml" -Raw).Replace('Unity Player', 'DXRoid') | Set-Content "$res\values\strings.xml"
 $manifest = "$root\work\apk\AndroidManifest.xml"
 @"
