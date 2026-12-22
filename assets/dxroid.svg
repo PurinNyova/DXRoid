@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <title>DXRoid</title>
+  <circle cx="24" cy="24" r="21" fill="#392836" stroke="#ff8ab8" stroke-width="4" stroke-dasharray="14 2.49"/>
+  <path fill="#ffacd0" d="M17 14h8a10 10 0 0 1 0 20H13l3-5h9a5 5 0 0 0 0-10H14z"/>
+</svg>
