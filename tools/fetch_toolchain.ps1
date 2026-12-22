@@ -4,8 +4,7 @@
 # Runs on Windows PowerShell 5.1 too, so it can fetch PowerShell 7 itself. Skips anything already present.
 param(
     [switch]$Il2cpp,
-    [switch]$Check,
-    [string]$ShaderToolsUrl = 'https://github.com/PurinNyova/DXRoid/releases/download/toolchain/shadertools.zip'
+    [switch]$Check
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..").Path
@@ -82,7 +81,8 @@ $items = @(
     @{ Name = 'Android NDK r27c (~1 GB)'; Ok = { Test-Path "$w\android-ndk-r27c\build\cmake\android.toolchain.cmake" }; Get = {
         Expand (Fetch 'https://dl.google.com/android/repository/android-ndk-r27c-windows.zip' 'ndk-r27c.zip') "$w\android-ndk-r27c" } }
     @{ Name = 'Shader tools'; Ok = { -not (@('dxbc2spv.exe', 'spirv-cross.exe', 'glslangValidator.exe') | Where-Object { -not (Test-Path "$w\tools\$_") }) }; Get = {
-        Expand (Fetch $ShaderToolsUrl 'shadertools.zip') "$w\tools" } }
+        pwsh -NoProfile -File "$PSScriptRoot\build_shader_tools.ps1"  # built from source; needs the SDK's CMake/Ninja and uv above
+        if ($LASTEXITCODE) { throw 'build_shader_tools.ps1 failed' } } }
 )
 if ($Il2cpp) {
     $items += @(
