@@ -7,7 +7,7 @@ import dnfile
 
 PKG = pathlib.Path(sys.argv[1])
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STUBS = ROOT / "upstream/maimai-linux/src/stubs"
+STUBS = ROOT / "src/native/third_party/maimai-linux/stubs"
 DLLS = ["AMDaemon.NET.dll", "Assembly-CSharp-firstpass.dll", "Assembly-CSharp.dll"]
 
 # Non-static top-level C function definitions (the Makefile builds with default visibility).

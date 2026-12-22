@@ -21,7 +21,7 @@ All artefacts live under `work/shaders/`.
 |---|---|---|
 | UnityPy | 1.25.4 | PyPI via `uv run --with UnityPy` |
 | lz4 (python) | current | PyPI via `uv run --with lz4` |
-| `dxbc2spv.exe` | built from vkd3d **1.12** | source tarball <https://dl.winehq.org/vkd3d/source/vkd3d-1.12.tar.xz>, compiled locally (see below). Uses the upstream `src/tools/dxbc2spv.c` from maimai-linux (`VKD3D_SHADER_SOURCE_DXBC_TPF` → `VKD3D_SHADER_TARGET_SPIRV_BINARY`). |
+| `dxbc2spv.exe` | built from vkd3d **1.12** | source tarball <https://dl.winehq.org/vkd3d/source/vkd3d-1.12.tar.xz>, compiled locally (see below). Uses maimai-linux's `src/tools/dxbc2spv.c`, vendored at `src/native/third_party/maimai-linux/tools/dxbc2spv.c` (`VKD3D_SHADER_SOURCE_DXBC_TPF` → `VKD3D_SHADER_TARGET_SPIRV_BINARY`). |
 | `spirv-cross.exe` | 1.4.363.0 (git `952c355`, 2026-10-02) | MSYS2 `mingw-w64-x86_64-spirv-cross-1~1.4.363.0-1` from <https://repo.msys2.org/mingw/mingw64/> |
 | `glslangValidator.exe` | glslang 16.6.0 / ESSL 3.20 front-end | MSYS2 `mingw-w64-x86_64-glslang-16.6.0-1` (+ `spirv-tools` 1.4.363.0 for the DLL) |
 | MinGW-w64 GCC | 16.2.0 (x86_64-w64-mingw32) | MSYS2 packages `gcc`, `binutils`, `crt-git`, `headers-git`, `gmp`, `mpfr`, `mpc`, `isl`, `libiconv`, `gettext-runtime`, `winpthreads-git`, `zlib-ng-compat`, `vulkan-headers`, `spirv-headers` |
@@ -55,7 +55,7 @@ Source files scanned (all present):
 
 For every `Shader` object the D3D11 platform entry (`platforms` contains `4`) is
 decompressed with `lz4.block.decompress(blob[offset:offset+compressedLength],
-uncompressed_size=decompressedLength)`, exactly as `upstream/maimai-linux/tools/patch_game.py`
+uncompressed_size=decompressedLength)`, exactly as maimai-linux `tools/patch_game.py`
 does. The decompressed buffer is a subprogram table `(count, [(offset,length)...])`;
 each entry contains a `DXBC` container at some offset whose total size is the DWORD at
 `+24`. The stage of a blob index is taken from which serialized pass program

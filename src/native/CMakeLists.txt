@@ -2,14 +2,13 @@
 # Native shims replacing the game's Windows plugins. Build for Android with the NDK toolchain file:
 #   cmake -S src/native -B work/build-<abi> -G Ninja -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake
 #         -DANDROID_ABI=arm64-v8a|armeabi-v7a -DANDROID_PLATFORM=26 -DCMAKE_BUILD_TYPE=Release
-# shortcut: CRI/amdaemon/QR sources are compiled straight from upstream/maimai-linux (pinned commit), unmodified;
-# vendor them into src/native/third_party once Android-specific edits (AAudio, MediaCodec) start.
+# CRI/amdaemon/QR sources are compiled unmodified from the vendored maimai-linux copy in third_party/ (see THIRD_PARTY_NOTICES.md).
 cmake_minimum_required(VERSION 3.18)
 project(maimai_port_shims C CXX)
 
-set(UPSTREAM "${CMAKE_CURRENT_SOURCE_DIR}/../../upstream/maimai-linux/src/stubs" CACHE PATH "maimai-linux src/stubs")
+set(UPSTREAM "${CMAKE_CURRENT_SOURCE_DIR}/third_party/maimai-linux/stubs")
 if(NOT EXISTS "${UPSTREAM}/cri_ware_unity.c")
-  message(FATAL_ERROR "maimai-linux not found at ${UPSTREAM}; clone it at the commit in THIRD_PARTY_NOTICES.md")
+  message(FATAL_ERROR "maimai-linux stubs not found at ${UPSTREAM}")
 endif()
 
 set(CMAKE_C_STANDARD 11)

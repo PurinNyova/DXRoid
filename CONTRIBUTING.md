@@ -91,7 +91,7 @@ If you can't do the port, open an issue titled `Version report: <version> <regio
    $m = (Get-ChildItem $pkg -Directory -Filter *_Data).FullName + "\Managed"
    dotnet run -c Release --project tools\ApiSkeletonGen -- --verify "$m\AMDaemon.NET.dll" src\AMDaemonFake\bin\Release\net472\AMDaemon.NET.dll "$m\Assembly-CSharp.dll"
    ```
-4. **Native imports** (needs `upstream\maimai-linux` from README step 2):
+4. **Native imports**:
    ```powershell
    uv run -q --with dnfile python tools\pinvoke_diff.py $pkg
    ```
