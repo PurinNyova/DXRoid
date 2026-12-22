@@ -1,4 +1,4 @@
-# Download everything README step 2 needs into work\ and upstream\ (portable, nothing installed system-wide).
+# Download everything README step 2 needs into work\ (portable, nothing installed system-wide).
 #   powershell -ExecutionPolicy Bypass -File tools\fetch_toolchain.ps1 [-Il2cpp] [-Check]
 # -Il2cpp also fetches the Unity editor and NDK r16b (ARM64 build). -Check prints a JSON status list and changes nothing.
 # Runs on Windows PowerShell 5.1 too, so it can fetch PowerShell 7 itself. Skips anything already present.
@@ -81,8 +81,6 @@ $items = @(
         if ($LASTEXITCODE) { throw 'sdkmanager failed' } } }
     @{ Name = 'Android NDK r27c (~1 GB)'; Ok = { Test-Path "$w\android-ndk-r27c\build\cmake\android.toolchain.cmake" }; Get = {
         Expand (Fetch 'https://dl.google.com/android/repository/android-ndk-r27c-windows.zip' 'ndk-r27c.zip') "$w\android-ndk-r27c" } }
-    @{ Name = 'maimai-linux (upstream shims)'; Ok = { Test-Path "$root\upstream\maimai-linux\src\stubs" }; Get = {
-        Expand (Fetch 'https://codeload.github.com/mimiaomc/maimai-linux/zip/9cd61c76803c9b4c2978564552f5fba195cbe679' 'maimai-linux.zip') "$root\upstream\maimai-linux" } }
     @{ Name = 'Shader tools'; Ok = { -not (@('dxbc2spv.exe', 'spirv-cross.exe', 'glslangValidator.exe') | Where-Object { -not (Test-Path "$w\tools\$_") }) }; Get = {
         Expand (Fetch $ShaderToolsUrl 'shadertools.zip') "$w\tools" } }
 )
