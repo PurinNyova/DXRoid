@@ -27,6 +27,11 @@ All artefacts live under `work/shaders/`.
 | MinGW-w64 GCC | 16.2.0 (x86_64-w64-mingw32) | MSYS2 packages `gcc`, `binutils`, `crt-git`, `headers-git`, `gmp`, `mpfr`, `mpc`, `isl`, `libiconv`, `gettext-runtime`, `winpthreads-git`, `zlib-ng-compat`, `vulkan-headers`, `spirv-headers` |
 | win_flex / win_bison | flex 2.6.4 / bison 3.8.2 | <https://github.com/lexxmark/winflexbison/releases/tag/v2.5.26> |
 
+These are the tools the spike used. To get the same tools today, run `tools/build_shader_tools.ps1`: it builds all
+three from pinned source with llvm-mingw. Its output matches these tools on all 2,251 blobs. Only `dxbc2spv` differs in
+bytes, and only in 202 blobs: two branch-label IDs are swapped, because GCC and Clang evaluate function arguments in
+opposite orders. The GLSL generated from every blob is identical.
+
 No prebuilt vkd3d Windows binary exists in MSYS2 any more (`mingw-w64-x86_64-vkd3d`
 is not in the repo), so vkd3d 1.12 was built here. The build used the MSYS2 GCC
 toolchain extracted to `work/tools/stage` (no system install) plus the generated
