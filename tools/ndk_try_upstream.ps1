@@ -4,7 +4,7 @@ param([string]$Ndk = "$PSScriptRoot\..\work\android-ndk-r27c")
 $ErrorActionPreference = 'Continue'
 $root = Resolve-Path "$PSScriptRoot\.."
 $clang = "$Ndk\toolchains\llvm\prebuilt\windows-x86_64\bin\clang.exe"
-$s = "$root\upstream\maimai-linux\src\stubs"
+$s = "$root\src\native\third_party\maimai-linux\stubs"
 $abis = @(@{a = 'armeabi-v7a'; t = 'armv7a-linux-androideabi24' }, @{a = 'arm64-v8a'; t = 'aarch64-linux-android24' })
 $libs = [ordered]@{
     cri_ware_unity = @("$s\cri_ware_unity.c", "$s\cri_audio.c", "$s\cri_video.c", "$s\clHCA.c")

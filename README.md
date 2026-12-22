@@ -95,7 +95,7 @@ Every command runs from the repo root in PowerShell 7 (`pwsh`). The game folder 
    work\android-sdk\cmdline-tools\latest\bin\sdkmanager.bat --sdk_root=work\android-sdk "platform-tools" "build-tools;34.0.0" "platforms;android-28" "cmake;3.22.1"
    ```
 3. **Android NDK r27c.** Unzip [`android-ndk-r27c-windows.zip`](https://developer.android.com/ndk/downloads) so that `work\android-ndk-r27c\build\cmake\android.toolchain.cmake` exists.
-4. **The upstream Linux re-host** (native CRI audio/HCA and QR shims). Clone the first repo in `THIRD_PARTY_NOTICES.md` into `upstream\<repo name>` and check out the commit listed there. `src/native/CMakeLists.txt` expects its `src/stubs` folder at that path.
+4. **The upstream Linux re-host** (native CRI audio/HCA and QR shims). Nothing to fetch: the files are included in `src/native/third_party/maimai-linux` (see `THIRD_PARTY_NOTICES.md`).
 5. **Shader tools.** Put `dxbc2spv.exe`, `spirv-cross.exe` and `glslangValidator.exe` (plus their DLLs) in `work\tools`. `docs/shader-spike.md` lists the exact versions and how `dxbc2spv.exe` was built from vkd3d 1.12.
 
 ### 3. Convert the game data
