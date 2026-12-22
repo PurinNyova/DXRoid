@@ -33,8 +33,12 @@ IL2CPP ARM64 is an ARM64-only build, so it does not run on the x86 emulator; mod
 
 Releases are **build kits**, not APKs. An APK holds the game's code and assets, so you build your own from your own copy, and nothing of the game is ever uploaded. Each release names the base game it targets (currently **1.65 JAP**); the patches only fit that build, and `ILPatcher --verify` stops the build if yours differs.
 
+**Easiest: DXRoid Setup (GUI).** Put `dxroid-setup.exe` from the release inside the unzipped source folder and run it. Point it at your game's `Package` folder, tick the builds you want, pick where the data folder goes (e.g. your microSD card) and press **Go**. It downloads any missing tools into `work\` (portable, nothing is installed system-wide; several GB), builds the APKs and makes the data folder. Build it yourself with `cargo build --release` in `tools\dxroid-setup` (needs Rust and the MSVC build tools).
+
+By hand:
+
 1. Download the release's source zip (or clone at its tag).
-2. Set up the toolchain: "What you need" and "Fetch the toolchain" below (steps 1 and 2, plus the IL2CPP tools for ARM64).
+2. Set up the toolchain: `powershell -ExecutionPolicy Bypass -File tools\fetch_toolchain.ps1 [-Il2cpp]` downloads everything in step 2 below into `work\` (`-Check` just lists what is missing).
 3. Build every APK in one go:
    ```powershell
    pwsh -File tools\build_all.ps1 -Package "<path to your game>\Package"            # or -Targets arm64
@@ -92,7 +96,7 @@ Every command runs from the repo root in PowerShell 7 (`pwsh`). The game folder 
    You should end up with `work\unity-android\$INSTDIR$_59_\Variations\mono\Release`.
 2. **Android SDK** in `work\android-sdk`. Unzip the [command-line tools](https://developer.android.com/studio#command-line-tools-only) to `work\android-sdk\cmdline-tools\latest`, then:
    ```powershell
-   work\android-sdk\cmdline-tools\latest\bin\sdkmanager.bat --sdk_root=work\android-sdk "platform-tools" "build-tools;34.0.0" "platforms;android-28" "cmake;3.22.1"
+   work\android-sdk\cmdline-tools\latest\bin\sdkmanager.bat --sdk_root=work\android-sdk "platform-tools" "build-tools;34.0.0" "platforms;android-30" "cmake;3.22.1"
    ```
 3. **Android NDK r27c.** Unzip [`android-ndk-r27c-windows.zip`](https://developer.android.com/ndk/downloads) so that `work\android-ndk-r27c\build\cmake\android.toolchain.cmake` exists.
 4. **The upstream Linux re-host** (native CRI audio/HCA and QR shims). Nothing to fetch: the files are included in `src/native/third_party/maimai-linux` (see `THIRD_PARTY_NOTICES.md`).

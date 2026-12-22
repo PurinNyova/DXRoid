@@ -4,9 +4,12 @@
 # Output: work\apk\dxroid-<target>.apk. They contain your game files: keep them to your own devices.
 param(
     [Parameter(Mandatory)][string]$Package,
-    [ValidateSet('x86', 'armv7', 'arm64')][string[]]$Targets = @('x86', 'armv7', 'arm64')
+    [string[]]$Targets = @('x86', 'armv7', 'arm64')
 )
 $ErrorActionPreference = 'Stop'
+$Targets = $Targets -split ','  # pwsh -File passes "x86,arm64" as one string
+foreach ($t in $Targets) { if ($t -notin 'x86', 'armv7', 'arm64') { throw "unknown target '$t' (x86, armv7, arm64)" } }
+. "$PSScriptRoot\local_tools.ps1"
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 $Package = (Resolve-Path -LiteralPath $Package).Path
 $data = (Get-ChildItem -LiteralPath $Package -Directory -Filter *_Data | Select-Object -First 1).FullName

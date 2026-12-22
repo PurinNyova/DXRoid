@@ -4,3 +4,5 @@ work/
 upstream/
 *.apk
 __pycache__/
+target/
+tools/dxroid-setup/gen/
