@@ -96,7 +96,7 @@ Every command runs from the repo root in PowerShell 7 (`pwsh`). The game folder 
    ```
 3. **Android NDK r27c.** Unzip [`android-ndk-r27c-windows.zip`](https://developer.android.com/ndk/downloads) so that `work\android-ndk-r27c\build\cmake\android.toolchain.cmake` exists.
 4. **The upstream Linux re-host** (native CRI audio/HCA and QR shims). Nothing to fetch: the files are included in `src/native/third_party/maimai-linux` (see `THIRD_PARTY_NOTICES.md`).
-5. **Shader tools.** Put `dxbc2spv.exe`, `spirv-cross.exe` and `glslangValidator.exe` (plus their DLLs) in `work\tools`. `docs/shader-spike.md` lists the exact versions and how `dxbc2spv.exe` was built from vkd3d 1.12.
+5. **Shader tools.** `pwsh -File tools\build_shader_tools.ps1` builds `dxbc2spv.exe`, `spirv-cross.exe` and `glslangValidator.exe` into `work\tools` from pinned, hash-checked sources (vkd3d 1.12, SPIRV-Cross and glslang at Vulkan SDK 1.4.363.0 / 16.6.0) with a portable llvm-mingw compiler. Needs step 2's CMake and `uv`; downloads about 200 MB and takes a few minutes.
 
 ### 3. Convert the game data
 
