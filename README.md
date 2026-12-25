@@ -21,7 +21,7 @@ This gets the original managed DLLs of a Unity arcade game running against **you
 | Music select → play a song → results | ✅ | ✅ | ✅ | |
 | Audio (BGM / SE) | ✅ | 🟡 | 🟡 | Audio works on both ARM builds, but playback has noticeable latency. |
 | Video (movies / backgrounds) | ✅ | ✅ | ✅ | original USM files, VP9 decoded by Android MediaCodec |
-| Load time | Great | Slow | Good | ARM64 IL2CPP on the Tab S7: [1:26 median from launch to data ready](PERFORMANCE_HANDOFF.md#sd-card-data-cache) once the SD card data cache is built; the first launch after installing or changing data takes about 3:20. After editing files inside existing data folders, clear the app cache in Android settings. |
+| Load time | Great | Slow | Good | ARM64 IL2CPP on the Tab S7: [about 1:12 from launch to data ready](PERFORMANCE_HANDOFF.md#sd-card-file-lookups) once the SD card data cache is built; the first launch after installing or changing data takes about 3:20. After editing files inside existing data folders, clear the app cache in Android settings. |
 | Performance (in-game) | Great | Slow | Great | For smoother gameplay on the Tab S7, use ARM64 IL2CPP. |
 | Mods (MelonLoader + AquaMai) | ✅ | ❔ | ❌ | Mono only; the mod stack is not deployed on the Tab S7 yet |
 | Network (AquaDX / WorldLink) | ✅ | ✅ | ✅ | ALL.Net login, title server and card login work against AquaDX/AquaNet (see "Online play"); WorldLink not started |

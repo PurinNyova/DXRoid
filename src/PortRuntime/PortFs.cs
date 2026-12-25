@@ -22,6 +22,12 @@ namespace PortRuntime
             return PortCache.GetFiles(path, pattern, option, () => Search(path, pattern, option));
         }
 
+        /// <summary>The song list checks every chart file each time it is built (login and every music select).</summary>
+        public static bool ChartExists(string path)
+        {
+            return PortCache.ChartExists(path);
+        }
+
         private static string[] Search(string path, string pattern, SearchOption option)
         {
             var dir = ResolveDir(path);

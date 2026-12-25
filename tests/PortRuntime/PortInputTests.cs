@@ -583,6 +583,22 @@ namespace PortRuntime.Tests
                 finishLoad();
                 Check(SpinWait.SpinUntil(() => !Directory.Exists(stale), 5000), "unfinished old caches are deleted");
 
+                // Chart results, found or missing, stay known across boots until the signature changes.
+                var chart = Path.Combine(music, "m1", "m1_00.ma2");
+                var added = Path.Combine(music, "m1", "m1_01.ma2");
+                File.WriteAllText(chart, "");
+                Check(PortFs.ChartExists(chart) && !PortFs.ChartExists(added), "charts are checked on the card first");
+                File.WriteAllText(added, "");
+                PortCache.Start(root, cache, sa, "build2", warn);
+                finishLoad();
+                File.Delete(chart);
+                PortCache.Start(root, cache, sa, "build2", warn);
+                Check(PortFs.ChartExists(chart) && !PortFs.ChartExists(added), "known charts skip the card on later boots");
+                finishLoad();
+                PortCache.Start(root, cache, sa, "build3", warn);
+                Check(!PortFs.ChartExists(chart) && PortFs.ChartExists(added) && warnings.Count == 0, "signature change forgets charts");
+                finishLoad();
+
                 // Unusable cache storage turns the cache off with one warning; loading continues from the card.
                 File.WriteAllText(Path.Combine(root, "blocker"), "");
                 PortCache.Start(root, Path.Combine(root, "blocker", "x"), sa, "build1", warn);
@@ -591,6 +607,7 @@ namespace PortRuntime.Tests
             finally
             {
                 PortCache.Finish();
+                PortCache.CloseCharts();
                 try { Directory.Delete(root, true); } catch (Exception) { } // the old cache may still be deleting
             }
         }
