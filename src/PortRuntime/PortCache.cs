@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -16,15 +17,18 @@ namespace PortRuntime
     /// </summary>
     public static class PortCache
     {
-        private const string IndexName = "index.txt";
+        private const string IndexName = "index.txt", ChartsName = "charts.txt";
         private static string _root, _dir, _signature;
         private static ConcurrentDictionary<string, string[]> _files;
         private static ConcurrentDictionary<string, bool> _dirs;
         private static Action<string> _warn;
+        private static readonly Dictionary<string, bool> Charts = new Dictionary<string, bool>(StringComparer.Ordinal);
+        private static StreamWriter _chartLog;
 
         internal static void Start(string root, string dir, string streamingAssets, string build, Action<string> warn)
         {
             _warn = warn;
+            CloseCharts();
             var files = new ConcurrentDictionary<string, string[]>();
             var dirs = new ConcurrentDictionary<string, bool>();
             try
@@ -49,6 +53,7 @@ namespace PortRuntime
                         foreach (var old in stale)
                             try { Directory.Delete(old, true); } catch (Exception) { }
                     });
+                OpenCharts(Path.Combine(dir, ChartsName));
                 _root = root.TrimEnd('/', '\\') + Path.DirectorySeparatorChar;
                 _dir = dir;
                 _signature = signature;
@@ -75,6 +80,44 @@ namespace PortRuntime
             if (files == null)
                 return search();
             return (string[])files.GetOrAdd(path + "\n" + pattern + "\n" + (int)option, _ => search()).Clone();
+        }
+
+        // Remembers missing charts too: the game also asks for every difficulty a song does not have (~3,300).
+        internal static bool ChartExists(string path)
+        {
+            lock (Charts)
+            {
+                bool exists;
+                if (Charts.TryGetValue(path, out exists))
+                    return exists;
+                Charts[path] = exists = File.Exists(path);
+                if (_chartLog != null)
+                    try { _chartLog.WriteLine((exists ? "+" : "-") + path); }
+                    catch (Exception e) { _chartLog = null; Warn(e); }
+                return exists;
+            }
+        }
+
+        private static void OpenCharts(string file)
+        {
+            lock (Charts)
+            {
+                if (File.Exists(file))
+                    foreach (var line in File.ReadAllLines(file).Where(l => l.Length > 1))
+                        Charts[line.Substring(1)] = line[0] == '+';
+                _chartLog = new StreamWriter(file, true, new UTF8Encoding(false)) { AutoFlush = true };
+            }
+        }
+
+        internal static void CloseCharts()
+        {
+            lock (Charts)
+            {
+                Charts.Clear();
+                if (_chartLog != null)
+                    _chartLog.Dispose();
+                _chartLog = null;
+            }
         }
 
         // The app-storage copy of an XML file under the data root, or null to read the original.

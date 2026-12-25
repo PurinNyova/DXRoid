@@ -9,7 +9,7 @@ The [playability tracker](README.md#playability-tracker) records great in-game p
 | Priority | Implementation task | Expected benefit |
 | --- | --- | --- |
 | High | [1. Avoid converting superseded VP9 outputs](#1-avoid-converting-superseded-vp9-outputs) | Less CPU work and memory traffic when frames queue up |
-| Implemented | [2. Startup results](#2-startup-results) | Tab S7 launch-to-data-ready median: 3:40 originally, 1:26 with a warm SD card data cache |
+| Implemented | [2. Startup results](#2-startup-results) | Tab S7 launch to data ready: 3:40 median originally, 1:26 median with a warm SD card data cache, about 1:12 (one launch) with cached file lookups |
 | High | [3. Reduce work per retained video frame](#3-reduce-work-per-retained-video-frame) | Lower playback CPU usage if conversion remains costly |
 | Medium | [4. Avoid duplicate touch hit tests without changing Select](#4-avoid-duplicate-touch-hit-tests-without-changing-select) | Less CPU work during multi-finger input |
 | Medium | [5. Make diagnostics optional in release builds](#5-make-diagnostics-optional-in-release-builds) | Fewer locks and lookups in release builds |
@@ -71,6 +71,26 @@ Every file system call the app makes on the SD card goes through Android's Media
 | Warm cache | 87.05 s, 86.25 s, 82.30 s | 86.25 s | 16.13 s |
 
 Compared with PR #20 (176.29 s), warm launches are **90.04 s (51.1%) faster**. A rebuild launch took 13–35 s longer than PR #20. The second rebuild followed `touch A000/music` and confirmed automatic invalidation. All five runs matched baseline result counts and ordered path hashes across 63 searches. Warm launches peaked at 1,243–1,258 MiB RSS versus 1,119–1,135 MiB for PR #20, and the cache uses 195 MB of app storage. Frame-time p95 during the shorter data phase rose to 53–56 ms.
+
+### SD card file lookups
+
+PortCache originally covered only `DataManager`. Two other parts of the game also made thousands of calls through the FUSE daemon:
+
+- `OptionDataManager.CheckStreamingAssets` listed every movie, sound and image bundle at startup, which took 17.3 s. Its `Directory.Exists`/`GetFiles` calls now go through `PortFs` and replay from PortCache.
+- `DLMusicScoreManager.ExistsMusicScore` called `File.Exists` for every difficulty of every song whenever the song list was built: after login and at each music select. About 6,280 charts exist and about 3,290 lookups are for difficulties a song does not have. Results are now kept in memory and in `cache/xml/charts.txt`.
+
+Tab S7, ARM64 IL2CPP, ASTC, microSD, instrumented build, one run per column. Startup times use Unity's clock.
+
+| Point | Before | After |
+|---|---:|---:|
+| First boot screen | 18.9 s | 2.3 s |
+| Data ready | 85.9 s | 70.4 s |
+| Music select | 23.1 s | 9.5 s |
+| Freeze after login | 20.8 s | 14.2 s |
+
+The music select and login times come from a first version that remembered only charts that exist. Remembering missing charts as well should remove most of the remaining music select time, but that has **not been measured** in a play session. The first login after an install or data change still pays for the lookups once. Invalidation matches the data cache: deeper edits, such as adding an image to `AssetBundleImages/jacket`, need **Clear cache**.
+
+Character select still takes about 13 s, 12 s of it in 1,172 synchronous asset loads.
 
 ## 3. Reduce work per retained video frame
 

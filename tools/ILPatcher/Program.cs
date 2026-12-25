@@ -11,6 +11,7 @@ internal static class Program
     private const string PortFsType = "PortRuntime.PortFs";
     private const string PortXmlType = "PortRuntime.PortXml";
     private const int DataManagerFsSiteCount = 9;
+    private const int OptionDataFsSiteCount = 4;
     private const string AssemblyCSharp = "Assembly-CSharp.dll";
     private const string AssemblyCSharpFirstpass = "Assembly-CSharp-firstpass.dll";
 
@@ -196,6 +197,13 @@ internal static class Program
                 site.Operand = cs.MainModule.ImportReference(portFs.Methods.Single(m => m.Name == FsTarget(((MethodReference)site.Operand).Name)));
             Console.WriteLine($"{AssemblyCSharp}: DataManager Directory.Exists/GetFiles -> PortFs (case-insensitive)");
 
+            // The sound, movie and image bundle listings take ~17 s on an SD card. PortFs replays them from PortCache.
+            var optionSites = DataManagerFsSites(cs.MainModule, "System.IO.Directory", "Manager.OptionDataManager");
+            Expect(optionSites.Count, OptionDataFsSiteCount, "OptionDataManager Directory.Exists/GetFiles sites");
+            foreach (var site in optionSites)
+                site.Operand = cs.MainModule.ImportReference(portFs.Methods.Single(m => m.Name == FsTarget(((MethodReference)site.Operand).Name)));
+            Console.WriteLine($"{AssemblyCSharp}: OptionDataManager Directory.Exists/GetFiles -> PortFs");
+
             PatchOrVerifyStartup(cs.MainModule, portAsm.MainModule);
 
             // One XmlSerializer per data file is cheap on the game's Mono BCL (cached) but a full reflection
@@ -245,18 +253,20 @@ internal static class Program
             "PortRuntime.PortBoot", "LoadBundles", 1);
         Replace("Manager.DataManager", "Deserialize", OpCodes.Callvirt, "System.Void System.Xml.XmlDocument::Load(System.String)",
             "PortRuntime.PortXml", "Load", 1);
+        Replace("Manager.DLMusicScoreManager", "ExistsMusicScore", OpCodes.Call, "System.Boolean System.IO.File::Exists(System.String)",
+            PortFsType, "ChartExists", 2);
 
         void Replace(string type, string method, OpCode op, string original, string target, string name, int count)
         {
-            var body = module.GetType(type).Methods.Single(m => m.Name == method).Body;
-            var sites = body.Instructions.Where(i => i.OpCode == op && i.Operand is MethodReference r && r.FullName == original).ToList();
+            var instructions = module.GetType(type).Methods.Where(m => m.Name == method).SelectMany(m => m.Body.Instructions).ToList();
+            var sites = instructions.Where(i => i.OpCode == op && i.Operand is MethodReference r && r.FullName == original).ToList();
             Expect(sites.Count, port == null ? 0 : count, $"{type}::{method} {original} sites");
             if (port != null)
             {
                 var hook = module.ImportReference(port.GetType(target).Methods.Single(m => m.Name == name && m.IsStatic));
                 foreach (var site in sites) { site.OpCode = OpCodes.Call; site.Operand = hook; }
             }
-            Expect(body.Instructions.Count(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference r
+            Expect(instructions.Count(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference r
                 && r.DeclaringType.FullName == target && r.Name == name), count, $"{type}::{method} {name} calls");
         }
     }
@@ -357,10 +367,10 @@ internal static class Program
 
     private static string FsTarget(string name) => name == "Exists" ? "DirectoryExists" : name;
 
-    // Every Directory.Exists / Directory.GetFiles(string, string, SearchOption) call in Manager.DataManager.
-    private static List<Instruction> DataManagerFsSites(ModuleDefinition module, string declaringType)
+    // Every Directory.Exists / Directory.GetFiles(string, string, SearchOption) call in Manager.DataManager (or `type`).
+    private static List<Instruction> DataManagerFsSites(ModuleDefinition module, string declaringType, string type = "Manager.DataManager")
     {
-        var dm = module.GetType("Manager.DataManager") ?? throw new InvalidOperationException("Manager.DataManager not found");
+        var dm = module.GetType(type) ?? throw new InvalidOperationException(type + " not found");
         return dm.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
             .Where(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference r && r.DeclaringType.FullName == declaringType
                 && (r.Name == FsTarget("Exists") || r.Name == "Exists" || (r.Name == "GetFiles" && r.Parameters.Count == 3)))
@@ -523,6 +533,8 @@ internal static class Program
 
                 Expect(DataManagerFsSites(module, "System.IO.Directory").Count, 0, "DataManager remaining Directory.Exists/GetFiles sites");
                 Expect(DataManagerFsSites(module, PortFsType).Count, DataManagerFsSiteCount, "DataManager PortFs sites");
+                Expect(DataManagerFsSites(module, "System.IO.Directory", "Manager.OptionDataManager").Count, 0, "OptionDataManager remaining Directory.Exists/GetFiles sites");
+                Expect(DataManagerFsSites(module, PortFsType, "Manager.OptionDataManager").Count, OptionDataFsSiteCount, "OptionDataManager PortFs sites");
                 PatchOrVerifyStartup(module);
                 Expect(XmlSerializerSites(module, OpCodes.Newobj).Count, 0, "DataManager::Deserialize remaining new XmlSerializer(Type)");
                 Expect(XmlSerializerSites(module, OpCodes.Call).Count, 1, "DataManager::Deserialize PortXml.Serializer sites");
