@@ -40,6 +40,8 @@ cmd /c "\"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxi
 
 Also, if you touched the AMDaemon fake: `ApiSkeletonGen --verify` must report zero differences (see `src/AMDaemonFake/README.md`). If you touched anything the game runs, boot it on an emulator (MuMu, x86) or a device and check `logcat -s Unity CriAudio CriVideo` comes up clean.
 
+**APKs must have version numbers.** Every APK you build needs a `versionName` matching the DXRoid version it was built from (e.g. `0.4.2`) and a `versionCode` that goes up with each release. `tools\assemble_apk.ps1` sets both from its `$version`, so bump that before each release. Check with `aapt2 dump badging <apk>`; if either one is empty, it fails.
+
 If a verify step fails, stop and say so — don't work around it.
 
 ## How to send it
@@ -65,7 +67,7 @@ Make a branch that builds and boots on your version, following the checks above,
 | `src/AMDaemonFake/AllnetClient.cs` | `GameId = "SDEZ"`, `GameVersion = "1.65"` (what the login server sees) |
 | `src/AMDaemonFake/AppImage.cs`, `Version.cs` | the version the game is told it runs (1.65.0); a mismatch makes the game reject profiles |
 | `src/AMDaemonFake/overrides.txt` + `Generated/` | the fake hardware interface, generated from the game's `AMDaemon.NET.dll` |
-| `src/PortRuntime` | 8 internal fields and methods looked up by name (touch sensors, `MeshButton`) |
+| `src/PortRuntime` | 10 internal fields and methods looked up by name (touch sensors, `MeshButton`, `AssetBundleManager`) |
 | `src/native` | the native functions the game imports |
 
 Keep 1.65 working. If the versions need different values, pick them from the detected version instead of replacing the 1.65 ones.

@@ -16,6 +16,7 @@ param(
     [ValidateSet('mono', 'il2cpp')][string]$Backend = 'mono'  # il2cpp needs tools/build_il2cpp.ps1 first; no mods
 )
 $ErrorActionPreference = 'Stop'
+$version = [version]'0.4.3'  # DXRoid release; bump for each one
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 $unity = (Resolve-Path -LiteralPath "$root\work\unity-android\`$INSTDIR`$_59_").Path
 $var = "$unity\Variations\$Backend\Release"
@@ -121,7 +122,7 @@ $manifest = "$root\work\apk\AndroidManifest.xml"
 $flat = "$root\work\apk\res.zip"
 & "$bt\aapt2.exe" compile --dir $res -o $flat; if ($LASTEXITCODE) { throw 'aapt2 compile failed' }
 $base = "$root\work\apk\base.apk"
-& "$bt\aapt2.exe" link -o $base -I $jar --manifest $manifest $flat --auto-add-overlay; if ($LASTEXITCODE) { throw 'aapt2 link failed' }
+& "$bt\aapt2.exe" link -o $base -I $jar --manifest $manifest $flat --auto-add-overlay --version-name "$version" --version-code ($version.Major * 10000 + $version.Minor * 100 + $version.Build); if ($LASTEXITCODE) { throw 'aapt2 link failed' }
 
 # 6. Add dex/assets/lib (assets stored uncompressed so Unity can mmap them), align, sign.
 $unsigned = "$root\work\apk\unsigned.apk"

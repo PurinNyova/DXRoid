@@ -32,6 +32,7 @@ namespace PortRuntime.Tests
                 TestPortConfig();
                 TestPortFs();
                 TestLoadWorkers();
+                TestBundleLoader();
                 TestPortXml();
                 TestAllnetClient();
                 Console.WriteLine("port_input: " + _checks + " checks passed");
@@ -42,6 +43,28 @@ namespace PortRuntime.Tests
                 Console.Error.WriteLine(ex.Message);
                 return 1;
             }
+        }
+
+        private static void TestBundleLoader()
+        {
+            var loaded = new Dictionary<string, string>();
+            var opened = new List<string>(); // Unity refuses to open a bundle twice
+            var ready = new HashSet<string>();
+            Func<string, string> open = n => { opened.Add(n); return n == "bad.ab" ? null : n; };
+            var loader = new BundleLoader<string, string>(new[] { "Map/A.ab", "b.ab", "bad.ab", "missing.ab", "part.ab", "prefab.ab", "z.ab" }, loaded,
+                n => n == "missing.ab" ? null : open(n) ?? "bad", ready.Contains, r => r == "bad" ? null : r, open,
+                n => n == "prefab.ab" ? new[] { "part.ab", "b.ab" } : new string[0]);
+
+            Check(loader.Update(2) && opened.SequenceEqual(new[] { "Map/A.ab", "b.ab" }) && loaded.Count == 0, "bundles start in order, up to the slot limit");
+            loader.Require("prefab");
+            Check(opened.Count == 4 && loaded.Count == 3 && loaded["b"] == "b.ab" && loaded["part"] == "part.ab", "an early request loads dependencies, reusing a running load");
+            loader.Require("unknown");
+            loader.Require("prefab");
+            Check(opened.Count == 4, "unknown and loaded bundles open nothing");
+            ready.UnionWith(new[] { "Map/A.ab", "bad", "z.ab" });
+            while (loader.Update(2)) { }
+            Check(opened.Count == 6 && opened.Distinct().Count() == 6, "every bundle opens exactly once");
+            Check(loaded["map/a"] == "Map/A.ab" && loaded["z"] == "z.ab" && loaded.Count == 5, "unreadable and missing bundles stay out of the table");
         }
 
         // 1:1 parity checks with src/native/tests/input_state_test.cpp.
