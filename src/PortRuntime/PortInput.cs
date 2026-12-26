@@ -297,6 +297,14 @@ namespace PortRuntime
             var p = cam.transform.position;
             p.x = -540f;
             cam.transform.position = p;
+            // The 2P mask extends 160 units past its left edge, and transitions reach even farther.
+            var right = GameObject.Find("/RightMonitor");
+            if (right != null)
+            {
+                var pos = right.transform.position;
+                pos.x = 2700f;
+                right.transform.position = pos;
+            }
             float target = 1080f / 1920f;
             float a = (float)w / h;
             cam.rect = a > target ? new Rect((1f - target / a) / 2f, 0f, target / a, 1f) : new Rect(0f, 0f, 1f, a / target);

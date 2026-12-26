@@ -11,7 +11,7 @@
 param(
     [string]$PackageDir = "D:\Games\maimai165\maimai DX CiRCLE PLUS (SDEZ 1.65)\Package",
     [string]$Serial = "127.0.0.1:16384",
-    [string]$DeviceRoot = "/sdcard/Android/data/com.maimaiport.sdez/files/game",
+    [string]$DeviceRoot = "/sdcard/Android/data/com.purindev.dxroid/files/game",
     [ValidateSet("AquaMai", "TestMod", "Both", "Clean")]
     [string]$Mode = "AquaMai",
     [switch]$Breadcrumbs

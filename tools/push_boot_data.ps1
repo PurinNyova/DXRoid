@@ -4,7 +4,7 @@
 param(
     [string]$Package = "$PSScriptRoot\..\..\maimai DX CiRCLE PLUS (SDEZ 1.65)\Package",
     [string]$Serial = '127.0.0.1:16384',
-    [string]$AppId = 'com.maimaiport.sdez',
+    [string]$AppId = 'com.purindev.dxroid',
     [switch]$Full
 )
 $ErrorActionPreference = 'Stop'

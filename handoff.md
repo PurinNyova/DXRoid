@@ -115,7 +115,7 @@ pwsh -File tools\assemble_apk.ps1 -Abi x86 -Out work\apk\maimai-port-x86.apk   #
 - **AMDaemon fake:**
   1. Write a partial in `src/AMDaemonFake/` and add `Namespace.Type::Member` to `overrides.txt`.
   2. Run `ApiSkeletonGen generate`, build, then `--verify`. It must report ZERO DIFFERENCES. Exact commands are in `src/AMDaemonFake/README.md`.
-- **Deploy** (adb is `work\android-sdk\platform-tools\adb.exe`): `am force-stop com.maimaiport.sdez` → `install -r` → `logcat -c` → `monkey -p com.maimaiport.sdez -c android.intent.category.LAUNCHER 1`. Boot takes about 150 s on the emulator.
+- **Deploy** (adb is `work\android-sdk\platform-tools\adb.exe`): `am force-stop com.purindev.dxroid` → `install -r` → `logcat -c` → `monkey -p com.purindev.dxroid -c android.intent.category.LAUNCHER 1`. Boot takes about 150 s on the emulator.
 - **Logs:** `logcat -d` loses Unity lines after a while (the ring buffer churns). Capture live instead: `Start-Process adb "-s <serial> logcat -v raw -s Unity" -RedirectStandardOutput work\x.log`.
 - **Screenshots:** pull with `screencap`, then shrink with Pillow before viewing (`uv run --with pillow`).
 - **Code inspection** (Cecil scripts in `work/q/`):
@@ -124,7 +124,7 @@ pwsh -File tools\assemble_apk.ps1 -Abi x86 -Out work\apk\maimai-port-x86.apk   #
   - `type.cs -- <dll> <Type>...`
   - `acc.cs -- <dll> Type::member` (visibility)
   - `amd.cs` (AMDaemon refs per type)
-- **Device game root:** `/sdcard/Android/data/com.maimaiport.sdez/files/game`. It holds `mai2.ini` (`Target=0`, `DummyTouchPanel=1`), `options/`, `Sinmai_Data/StreamingAssets` and `Errorlog/` (crash dumps).
+- **Device game root:** `/sdcard/Android/data/com.purindev.dxroid/files/game`. It holds `mai2.ini` (`Target=0`, `DummyTouchPanel=1`), `options/`, `Sinmai_Data/StreamingAssets` and `Errorlog/` (crash dumps).
 
 ## Caveats
 - On the Tab S7, both ARM builds play audio with noticeable latency. Gameplay runs better on ARM64 IL2CPP than on ARMv7 Mono. Audio/video sync and touch latency haven't been measured. See the [playability tracker](README.md#playability-tracker).
