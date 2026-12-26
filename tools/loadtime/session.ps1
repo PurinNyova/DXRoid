@@ -13,7 +13,7 @@ function sh($cmd) { $o = & $adb @device shell $cmd; if ($LASTEXITCODE) { throw "
 $kill = "pkill -f '^logcat.*dxload[.]log' || true"
 if ($Action -eq 'start') {
     sh $kill
-    sh "rm -f $file; now=`$(date +%s.%3N); setsid nohup logcat -b main,system,crash -T `$now -v epoch -f $file -e 'DX[A-Z]+[ |]|Exception|Fatal signal|backtrace|#[0-9]+ pc|ActivityTaskManager: (START|Displayed).*maimaiport' >/dev/null 2>&1 </dev/null & sleep 1; pgrep -fl '^logcat.*dxload[.]log'"
+    sh "rm -f $file; now=`$(date +%s.%3N); setsid nohup logcat -b main,system,crash -T `$now -v epoch -f $file -e 'DX[A-Z]+[ |]|Exception|Fatal signal|backtrace|#[0-9]+ pc|ActivityTaskManager: (START|Displayed).*com[.]purindev[.]dxroid' >/dev/null 2>&1 </dev/null & sleep 1; pgrep -fl '^logcat.*dxload[.]log'"
 } else {
     if (!$Label) { throw 'label required' }
     New-Item -ItemType Directory -Force "$root\work\loadtime" | Out-Null

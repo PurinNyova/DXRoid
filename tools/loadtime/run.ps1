@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $adb = "$root\work\android-sdk\platform-tools\adb.exe"
 $device = @(if ($Serial) { '-s', $Serial })
-$pkg = 'com.maimaiport.sdez'
+$pkg = 'com.purindev.dxroid'
 function sh($cmd) { $o = & $adb @device shell $cmd; if ($LASTEXITCODE) { throw "adb failed: $cmd" }; $o }
 
 New-Item -ItemType Directory -Force "$root\work\loadtime" | Out-Null
