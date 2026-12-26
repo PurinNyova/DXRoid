@@ -9,7 +9,7 @@ The [playability tracker](README.md#playability-tracker) records great in-game p
 | Priority | Implementation task | Expected benefit |
 | --- | --- | --- |
 | High | [1. Avoid converting superseded VP9 outputs](#1-avoid-converting-superseded-vp9-outputs) | Less CPU work and memory traffic when frames queue up |
-| Implemented | [2. Startup results](#2-startup-results) | Tab S7 launch to data ready: 3:40 median originally, 1:26 median with a warm SD card data cache, about 1:12 (one launch) with cached file lookups |
+| Implemented | [2. Startup results](#2-startup-results) | Tab S7 launch to data ready: 3:40 median originally, 1:26 median with a warm SD card data cache, about 1:12 (one launch) with cached file lookups, 0:27 (one launch) with background bundle loading |
 | High | [3. Reduce work per retained video frame](#3-reduce-work-per-retained-video-frame) | Lower playback CPU usage if conversion remains costly |
 | Medium | [4. Avoid duplicate touch hit tests without changing Select](#4-avoid-duplicate-touch-hit-tests-without-changing-select) | Less CPU work during multi-finger input |
 | Medium | [5. Make diagnostics optional in release builds](#5-make-diagnostics-optional-in-release-builds) | Fewer locks and lookups in release builds |
@@ -19,7 +19,7 @@ The [playability tracker](README.md#playability-tracker) records great in-game p
 ## Start here
 
 1. Reproduce the decoder test in task 1 and record how often real playback drains multiple frames. This is the strongest confirmed example of wasted work.
-2. For further startup work, start with asset bundle loading (about 43 s). Like the XML data, its 13,282 bundle files sit behind Android's SD card FUSE daemon.
+2. For further startup work, start with data loading (about 18 s), now the largest phase.
 3. Keep each change independently testable. Run the relevant checks below and report before/after results, device, build, workload and any untested paths. Priority reflects investigation order, not measured speedup.
 
 ## 1. Avoid converting superseded VP9 outputs
@@ -89,6 +89,21 @@ Tab S7, ARM64 IL2CPP, ASTC, microSD, instrumented build, one run per column. Sta
 | Freeze after login | 20.8 s | 14.2 s |
 
 The music select and login times come from a first version that remembered only charts that exist. Remembering missing charts as well should remove most of the remaining music select time, but that has **not been measured** in a play session. The first login after an install or data change still pays for the lookups once. Invalidation matches the data cache: deeper edits, such as adding an image to `AssetBundleImages/jacket`, need **Clear cache**.
+
+### Background bundle loading
+
+The boot screen used to wait for all 13,281 image bundles. [PortBoot](src/PortRuntime/PortBoot.cs) now loads them while startup continues, map images first because the attract screen needs them. [BundleLoader](src/PortRuntime/BundleLoader.cs) immediately loads any bundle requested before its turn, plus its dependencies (279 bundles have some). The four fixed two-second waits are gone and the warning screen lasts one second instead of about ten.
+
+Same tablet and setup, instrumented build, one warm launch per column, Unity's clock:
+
+| Point | v0.4.2 | Background loading |
+|---|---:|---:|
+| Data ready | 70.4 s | 26.0 s |
+| Attract screen added | 82.9 s | 27.6 s |
+| Attract screen started | not logged | 30.3 s |
+| All bundles loaded | 46.4 s | 75.4 s |
+
+Data loading took the same 17.9 s, but its p95 frame time rose from 51 to 70 ms. After an install, the cache rebuild launch reached the attract screen at 171.8 s instead of about 199 s. A manual end-to-end test on the tablet passed; its in-session load times were not recorded.
 
 Character select still takes about 13 s, 12 s of it in 1,172 synchronous asset loads.
 

@@ -255,6 +255,23 @@ internal static class Program
             "PortRuntime.PortXml", "Load", 1);
         Replace("Manager.DLMusicScoreManager", "ExistsMusicScore", OpCodes.Call, "System.Boolean System.IO.File::Exists(System.String)",
             PortFsType, "ChartExists", 2);
+        Replace("AssetBundleManager", "LoadAsset", OpCodes.Callvirt,
+            "System.Boolean System.Collections.Generic.Dictionary`2<System.String,UnityEngine.AssetBundle>::ContainsKey(!0)",
+            "PortRuntime.PortBoot", "HasBundle", 1);
+        Replace("Process.WarningProcess", "OnUpdate", OpCodes.Callvirt, "System.Boolean Monitor.WarningMonitor::IsLogoAnimationEnd()",
+            "PortRuntime.PortBoot", "WarningDone", 1);
+
+        // Startup pauses 2 s after four checks so an operator can read the results: three in PowerOnProcess, one in StartupProcess.
+        ZeroWait("Process.PowerOnProcess", ".ctor", 2f, 0f, i => i.Next?.Operand is FieldReference f && f.Name == "_waitTime");
+        ZeroWait("Process.StartupProcess", "OnUpdate", 2000, 0, i => i.Previous?.Operand is MethodReference r && r.Name == "get_ElapsedMilliseconds");
+
+        void ZeroWait(string type, string method, object original, object zero, Func<Instruction, bool> isWait)
+        {
+            var waits = module.GetType(type).Methods.Single(m => m.Name == method).Body.Instructions.Where(isWait).ToList();
+            if (port != null)
+                foreach (var wait in waits.Where(i => original.Equals(i.Operand))) wait.Operand = zero;
+            Expect(waits.Count(i => zero.Equals(i.Operand ?? (i.OpCode == OpCodes.Ldc_I4_0 ? 0 : null))), 1, $"{type}::{method} removed 2 s waits");
+        }
 
         void Replace(string type, string method, OpCode op, string original, string target, string name, int count)
         {

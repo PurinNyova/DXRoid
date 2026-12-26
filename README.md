@@ -21,7 +21,7 @@ This gets the original managed DLLs of a Unity arcade game running against **you
 | Music select → play a song → results | ✅ | ✅ | ✅ | |
 | Audio (BGM / SE) | ✅ | ✅ | ✅ | Audio works. |
 | Video (movies / backgrounds) | ✅ | ✅ | ✅ | original USM files, VP9 decoded by Android MediaCodec |
-| Load time | Great | Untested | Good | Mono version untested on newer versions, only tested on initial v0.1 which was slow |
+| Load time | Great | Untested | Great | Mono version untested on newer versions, only tested on initial v0.1 which was slow |
 | Performance (in-game) | Great | Slow | Great | use ARM64 IL2CPP. |
 | Mods (MelonLoader + AquaMai) | ✅ | ❔ | ❌ | Mono only; the mod stack is not deployed on the Tab S7 yet |
 | Network (AquaDX / WorldLink) | ✅ | ✅ | ✅ | ALL.Net login, title server and card login work against AquaDX/AquaNet (see "Online play"); WorldLink not started |
