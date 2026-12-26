@@ -16,7 +16,7 @@ param(
     [ValidateSet('mono', 'il2cpp')][string]$Backend = 'mono'  # il2cpp needs tools/build_il2cpp.ps1 first; no mods
 )
 $ErrorActionPreference = 'Stop'
-$version = [version]'0.4.3'  # DXRoid release; bump for each one
+$version = [version]'0.4.4'  # DXRoid release; bump for each one
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 $unity = (Resolve-Path -LiteralPath "$root\work\unity-android\`$INSTDIR`$_59_").Path
 $var = "$unity\Variations\$Backend\Release"

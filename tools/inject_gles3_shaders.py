@@ -135,20 +135,20 @@ def convert_shader(tools, tag, data, pool, stats):
                                   uncompressed_size=data.decompressedLengths[i])
     pf = data.m_ParsedForm
     name = pf.m_Name
-    vert, frag, info, v2f = set(), set(), {}, {}
+    vert, info, variants = set(), {}, []
     for sub in pf.m_SubShaders:
         for p in sub.m_Passes:
             nm = {idx: n for n, idx in p.m_NameIndices}
             vs = p.progVertex.m_SubPrograms if p.progVertex else []
             fs = p.progFragment.m_SubPrograms if p.progFragment else []
             for s in vs: vert.add(s.m_BlobIndex); info[s.m_BlobIndex] = (nm, s)
-            for s in fs: frag.add(s.m_BlobIndex); info[s.m_BlobIndex] = (nm, s)
+            for s in fs: info[s.m_BlobIndex] = (nm, s)
             for k, v in enumerate(vs):
                 kw = set(v.m_KeywordIndices)
                 m = next((f.m_BlobIndex for f in fs if set(f.m_KeywordIndices) == kw), None)
                 if m is None: m = next((f.m_BlobIndex for f in fs if set(f.m_KeywordIndices) <= kw), None)
                 if m is None and fs: m = fs[k % len(fs)].m_BlobIndex
-                v2f[v.m_BlobIndex] = m
+                variants.append((v, v.m_BlobIndex, m))
 
     n = struct.unpack_from("<I", decomp, 0)[0]
     dxbc = {}
@@ -177,13 +177,24 @@ def convert_shader(tools, tag, data, pool, stats):
         else:
             stats["fail"].append(f"{name} blob {s}: {err}")
 
-    entries = []
-    for s in range(n):
-        if s in vert:
-            v, f = glsl.get(s, ""), glsl.get(v2f.get(s), "")
-            entries.append(pack_subprogram(f"#ifdef VERTEX\n{v}#endif\n#ifdef FRAGMENT\n{f}#endif\n"))
-        else:
-            entries.append(pack_subprogram(None))
+    # GLES stores both stages together. D3D variants can share just the vertex stage.
+    empty = pack_subprogram(None)
+    entries = [empty] * n
+    pairs = {}
+    for variant, vs, fs in variants:
+        if (vs, fs) not in pairs:
+            v, f = glsl.get(vs, ""), glsl.get(fs, "")
+            entry = pack_subprogram(f"#ifdef VERTEX\n{v}#endif\n#ifdef FRAGMENT\n{f}#endif\n")
+            if entries[vs] is empty:
+                index = vs
+                entries[index] = entry
+            else:
+                index = len(entries)
+                entries.append(entry)
+            pairs[vs, fs] = index
+        variant.m_BlobIndex = pairs[vs, fs]
+    assert len(set(pairs.values())) == len(pairs)
+    assert all(v.m_BlobIndex == pairs[vs, fs] for v, vs, fs in variants)
     table = bytearray(struct.pack("<I", len(entries)))
     cur = 4 + 8 * len(entries)
     for e in entries:
