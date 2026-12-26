@@ -20,7 +20,7 @@ The [playability tracker](README.md#playability-tracker) records great in-game p
 
 1. Reproduce the decoder test in task 1 and record how often real playback drains multiple frames. This is the strongest confirmed example of wasted work.
 2. For further startup work, start with data loading (about 18 s), now the largest phase.
-3. Keep each change independently testable. Run the relevant checks below and report before/after results, device, build, workload and any untested paths. Priority reflects investigation order, not measured speedup.
+3. Measure load times with the [load-time tools](tools/loadtime/README.md). Keep each change independently testable. Run the relevant checks below and report before/after results, device, build, workload and any untested paths. Priority reflects investigation order, not measured speedup.
 
 ## 1. Avoid converting superseded VP9 outputs
 
