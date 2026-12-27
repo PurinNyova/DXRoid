@@ -204,9 +204,11 @@ The first boot takes a couple of minutes on the emulator. Tap the rim zones for 
 
 **Screen layout.** Enable Android auto-rotate and turn the device after launching the game. Portrait keeps the upper display and its 1P Select shortcut. Landscape centers the playfield and puts profile, party, song and result information on either side. The blue triangle sends 1P Select and the pink triangle sends 2P Select in either orientation. Only the 1P playfield is displayed. Startup, test and error screens keep the full monitor. The launcher stays in portrait.
 
+Contributors: see the [landscape sub-screen guide](docs/landscape-subscreen.md) for panel logic, aspect ratios, touch mapping and testing.
+
 **Floating menu.** A round button stays above the game. Drag it anywhere (it snaps to the nearest side); tap it to open the menu:
 
-- **Cabinet buttons:** TEST, SERVICE and SELECT, held while your finger is down. TEST opens the operator test menu. CARD taps the card from `network.ini` (online play).
+- **Cabinet buttons:** TEST, SERVICE and SELECT, held while your finger is down. TEST opens the operator test menu.
 - **Overlays:** a performance graph (frame times with 60/30 fps lines, FPS, RAM and CPU of the app), a live map of the 34 touch sensors the game sees, and a log viewer (this app's logcat, with an errors-only filter).
 - **Touch:** switch between event touch (every touch sample, with a finger size) and the old once-per-frame reading, and a finger size slider, both live. They start from `TouchEvents` / `TouchRadius` in `port.ini` each launch. With the touch map on, each finger is drawn as a circle the size the game uses.
 - **Performance graph extras:** device temperature (and Android's throttling level, when it reports one) and touch samples per game frame.
@@ -219,11 +221,11 @@ Fill in **Server address**, **Access code** and (optionally) **Keychip** on the 
 
 ```ini
 Server=192.168.1.90          ; ALL.Net host (host, host:port or URL); no file = offline, as before
-AccessCode=01234567890123456789 ; 20-digit card number the Card button logs in with
+AccessCode=01234567890123456789 ; 20-digit card number the Aime reader logs in with
 ;Keychip=A69E-01A88888888    ; optional, defaults to this
 ```
 
-At boot the port does the ALL.Net PowerOn login and passes the title-server URL to the game, so the network checks go GOOD and game data, events and saves go through the server. Tested against a self-hosted [AquaDX](https://github.com/MewoLab/AquaDX). On the entry screen, tap **CARD** in the floating menu to "touch" your card. It's looked up (and registered on first use) at the server's AimeDB.
+At boot the port does the ALL.Net PowerOn login and passes the title-server URL to the game, so the network checks go GOOD and game data, events and saves go through the server. Tested against a self-hosted [AquaDX](https://github.com/MewoLab/AquaDX). On the entry screen, tap the **Aime reader** between the two Select buttons in portrait or on the left panel in landscape. The server looks up your card in AimeDB and registers it on first use.
 
 ### Optional: tweaks and mods
 
