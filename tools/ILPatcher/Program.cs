@@ -199,6 +199,12 @@ internal static class Program
             jvsCtor.Body.GetILProcessor().Replace(invLoads[0], Instruction.Create(OpCodes.Ldc_I4_0));
             Console.WriteLine($"{AssemblyCSharp}: JvsSwitch invert forced off");
 
+            // Both input paths drop an on/off/on with a one-frame gap as switch noise; PortInput decides that for event touch.
+            foreach (var (method, old) in ChatterSites(cs.MainModule))
+                method.Body.GetILProcessor().InsertAfter(old,
+                    Instruction.Create(OpCodes.Call, cs.MainModule.ImportReference(portInput.Methods.Single(m => m.Name == "Chatter"))));
+            Console.WriteLine($"{AssemblyCSharp}: touch/button chatter filters -> PortInput.Chatter");
+
             // Android paths are case-sensitive; DataManager asks for "partner.xml", "Challenge/" etc. that differ in case
             // from the data (missing partner data crashes ResultProcess.OnStart). Route its directory calls to PortFs.
             var portFs = portAsm.MainModule.GetType(PortFsType)
@@ -394,6 +400,16 @@ internal static class Program
             new WriterParameters { WriteSymbols = false });
     }
 
+    // The one "was on two frames ago" read in each of the game's on/off/on filters.
+    private static List<(MethodDefinition, Instruction)> ChatterSites(ModuleDefinition module) =>
+        new[] { ("IO.TouchPanel.GameInputLog", "KillOnOffOn", "Old"), ("IO.Jvs/JvsSwitch", "Execute", "_isStateOnOld2") }.Select(t =>
+        {
+            var method = module.GetType(t.Item1).Methods.Single(m => m.Name == t.Item2);
+            var reads = method.Body.Instructions.Where(i => i.OpCode != OpCodes.Stfld && i.Operand is MemberReference r && r.Name == t.Item3).ToList();
+            Expect(reads.Count, 1, method.FullName + " " + t.Item3 + " reads");
+            return (method, reads[0]);
+        }).ToList();
+
     private static string FsTarget(string name) => name == "Exists" ? "DirectoryExists" : name;
 
     // Every Directory.Exists / Directory.GetFiles(string, string, SearchOption) call in Manager.DataManager (or `type`).
@@ -567,6 +583,10 @@ internal static class Program
                 if (!jvsCtor.Body.Instructions.Any(i => i.OpCode == OpCodes.Ldc_I4_0 && i.Next?.OpCode == OpCodes.Stfld
                         && ((FieldReference)i.Next.Operand).Name == "_invert"))
                     throw new InvalidOperationException("JvsSwitch::.ctor does not store _invert = false");
+
+                foreach (var (method, old) in ChatterSites(module))
+                    if (old.Next?.Operand is not MethodReference ch || ch.DeclaringType.FullName != PortInputType || ch.Name != "Chatter")
+                        throw new InvalidOperationException(method.FullName + " chatter filter does not call PortInput.Chatter()");
 
                 Expect(DataManagerFsSites(module, "System.IO.Directory").Count, 0, "DataManager remaining Directory.Exists/GetFiles sites");
                 Expect(DataManagerFsSites(module, PortFsType).Count, DataManagerFsSiteCount, "DataManager PortFs sites");

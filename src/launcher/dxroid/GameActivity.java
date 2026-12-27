@@ -84,7 +84,7 @@ public class GameActivity extends UnityPlayerActivity {
         startActivity(new Intent(this, RestartActivity.class).putExtra("pid", Process.myPid()));
     }
 
-    // Gestures the Unity view declines fall through to here; feeding one event twice is harmless (OR latch).
+    // Gestures the Unity view declines fall through to here; feeding one event twice is harmless (libdxroid ignores repeats).
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         MotionEvent local = MotionEvent.obtain(e);

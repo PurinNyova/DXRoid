@@ -25,7 +25,7 @@ namespace PortRuntime
         private static readonly SelectPulse SelectHold = new SelectPulse();
         private static readonly SelectPulse SelectHold2 = new SelectPulse();
         private static CabinetLayout _layout;
-        private static bool _framed, _select2;
+        private static bool _framed, _select2, _eventTouch;
         private static KeyCode _selectKey2;
 
         private static int _frame = -1;
@@ -104,10 +104,18 @@ namespace PortRuntime
             return false;
         }
 
+        // Patched onto the "two frames ago" reads in the game's on/off/on chatter filters (GameInputLog, JvsSwitch), which
+        // would eat fast re-taps. libdxroid already filters event touch and knows real new contacts from noise.
+        public static bool Chatter(bool old)
+        {
+            return old && !_eventTouch;
+        }
+
         private static void Sample()
         {
             if (_frame == Time.frameCount) return;
             _frame = Time.frameCount;
+            _eventTouch = false;
 
             var cfg = PortConfig.Current;
 
@@ -194,7 +202,10 @@ namespace PortRuntime
             {
                 ulong ev = PortOverlay.TakeTouch(); // drained even when off, so switching on starts clean
                 if (touchEvents)
+                {
                     touchMask = ev & PortInputState.TouchMask;
+                    _eventTouch = PortOverlay.TouchReady;
+                }
             }
 
             bool pulsedSelect = SelectHold.Step(rawSelect, cfg.SelectHoldFrames);
