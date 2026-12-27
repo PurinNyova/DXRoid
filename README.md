@@ -22,7 +22,7 @@ Captured on a Galaxy Tab S7. The game displays and private details are masked. S
 
 ## Playability tracker
 
-✅ works · 🟡 partial · ❔ untested · ❌ not working · ⏳ not started. Details in `handoff.md`.
+✅ works · 🟡 partial · ❔ untested · ❌ not working · ⏳ not started. See [Android architecture](docs/android-architecture.md) for implementation details.
 
 | Area | x86 (MuMu, Mono) | ARMv7 (Tab S7, Mono) | ARM64 (Tab S7, IL2CPP) | Notes |
 |---|---|---|---|---|
