@@ -10,7 +10,7 @@ This gets the original managed DLLs of a Unity arcade game running against **you
 
 ## Screenshots
 
-Captured on a Galaxy Tab S7. Game displays, private fields and performance readouts are masked. Background and card artwork are replaced for publication. Select an image for a larger view.
+Captured on a Galaxy Tab S7. The game displays and private details are masked. Select an image for a larger view.
 
 | Launcher | Portrait |
 |:---:|:---:|
