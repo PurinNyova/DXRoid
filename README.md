@@ -8,6 +8,18 @@
 
 This gets the original managed DLLs of a Unity arcade game running against **your own** game data on a stock Unity 2018.4.7f1 Android player. Nothing game-related ships with it, and nothing gets decompiled or recompiled. Licence is GPL-3.0; `THIRD_PARTY_NOTICES.md` lists code borrowed from upstream projects (LGPL-2.1 and GPL-3).
 
+## Screenshots
+
+Captured on a Galaxy Tab S7. Game displays, private fields and performance readouts are masked. Background and card artwork are replaced for publication. Select an image for a larger view.
+
+| Launcher | Portrait |
+|:---:|:---:|
+| [![Storage, online play and game data settings](docs/screenshots/launcher.png)](docs/screenshots/launcher.png) | [![Portrait cabinet with the card reader between the two Select buttons](docs/screenshots/portrait.png)](docs/screenshots/portrait.png) |
+
+| Landscape | Floating menu, performance graph and touch sensors |
+|:---:|:---:|
+| [![Centered playfield with the reader on the left](docs/screenshots/landscape.png)](docs/screenshots/landscape.png) | [![Cabinet controls, overlays, touch and graphics settings](docs/screenshots/overlays.png)](docs/screenshots/overlays.png) |
+
 ## Playability tracker
 
 ✅ works · 🟡 partial · ❔ untested · ❌ not working · ⏳ not started. Details in `handoff.md`.
