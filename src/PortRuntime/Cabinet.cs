@@ -28,6 +28,8 @@ namespace PortRuntime
         private static int used, width, height;
         private static bool failed, dirty;
         private static float updateAt;
+        private static Func<bool> refresh;
+        internal static bool ScannerVisible { get; private set; }
         private static string screen;
         private static int jacketId;
         private static Texture2D jacket;
@@ -57,6 +59,7 @@ namespace PortRuntime
         {
             screen = Screens.Count == 0 ? null : Screens[Screens.Count - 1].GetType().Name;
             jacket = null;
+            refresh = null;
             dirty = true;
         }
 
@@ -105,14 +108,18 @@ namespace PortRuntime
                 }
                 if (!canvas.enabled) canvas.enabled = true;
                 bool playing = screen == "GameProcess";
-                if (!dirty && width == Screen.width && height == Screen.height && (width <= height || Time.unscaledTime < updateAt)) return;
+                bool same = !dirty && width == Screen.width && height == Screen.height;
+                if (same && (width <= height || Time.unscaledTime < updateAt)) return;
+                updateAt = Time.unscaledTime + (playing ? .066f : .33f);
+                if (same && refresh != null && refresh()) return;
+                refresh = null;
                 width = Screen.width;
                 height = Screen.height;
                 if (width < 1 || height < 1) return;
                 var layout = new CabinetLayout(width, height, true);
                 root.localScale = new Vector3(layout.Scale, layout.Scale, 1);
                 dirty = false;
-                updateAt = Time.unscaledTime + (playing ? .066f : .33f);
+                ScannerVisible = !layout.Wide;
                 used = 0;
                 // Extend the bezel beyond the reference tablet on taller phones and wider displays.
                 float x = width / layout.Scale / 2, y = height / layout.Scale / 2;
@@ -128,7 +135,11 @@ namespace PortRuntime
                     frame.color = playing ? new Color(.68f, .68f, .82f) : Color.white;
                     Draw(playing);
                 }
-                else Art(0, 800, 1600, 2560, 1280, 0, 768, 1229);
+                else
+                {
+                    Art(0, 800, 1600, 2560, 1280, 0, 768, 1229);
+                    Art(0,384,352,336,0,1616,440,420);
+                }
                 for (int i = used; i < Parts.Count; i++) Parts[i].gameObject.SetActive(false);
             }
             catch (Exception ex)
@@ -187,7 +198,7 @@ namespace PortRuntime
             if (t != null) Image(x,y,w,h,t,new Rect(0,0,1,1));
         }
 
-        private static void Label(int x, int y, string value, int size, int w = 376, Color? color = null)
+        private static Text Label(int x, int y, string value, int size, int w = 376, Color? color = null)
         {
             var t = Part<Text>(x,y,w,size * 1.45f);
             t.font = font;
@@ -201,6 +212,7 @@ namespace PortRuntime
             t.fontSize = size;
             t.color = color ?? Ink;
             t.text = value ?? "";
+            return t;
         }
 
         private static void Panel(int x, string title)
@@ -215,10 +227,17 @@ namespace PortRuntime
             Label(x,y,title,34,278,Color.white);
         }
 
-        private static void Pair(int y, string title, string value)
+        private static Text Pair(int y, string title, string value)
         {
             Label(Right,y-51,title,32);
-            Label(Right,y+23,value,62,386,Pink);
+            return Label(Right,y+23,value,62,386,Pink);
+        }
+
+        private static void Track()
+        {
+            if (GameManager.IsFreedomMode) Header(Left,1256,"FREEDOM");
+            else if (GameManager.MusicTrackNumber > 0)
+                Header(Left,1256,"TRACK  "+GameManager.MusicTrackNumber+" OF "+GameManager.GetMaxTrackCount());
         }
 
         private static string Percent(decimal score) => (decimal.Truncate(score * 10000) / 10000).ToString("F4", CultureInfo.InvariantCulture) + "%";
@@ -228,7 +247,9 @@ namespace PortRuntime
             var user = Singleton<UserDataManager>.Instance.GetUserData(0);
             if (user == null || !user.IsEntry || screen == "AdvertiseProcess" || screen == "AdvDemoProcess")
             {
-                Art(Left,800,444,298,454,990,444,298);
+                ScannerVisible = true;
+                Art(Left,800,440,420,0,1616,440,420);
+                if (screen == "AdvertiseProcess" || screen == "AdvDemoProcess") refresh = () => true;
                 var op = Singleton<OperationManager>.Instance;
                 if (screen == "EntryProcess" && op != null && (op.IsClosed() || op.IsAimeOffline() || op.IsLoginDisable()))
                 {
@@ -275,8 +296,11 @@ namespace PortRuntime
             }
             var detail = user.Detail;
             Panel(Left,"PLAYER  01");
-            Picture(assets?.GetPlateTexture2D(detail.ViewPlateID),Left,572,386,60);
-            Picture(assets?.GetIconTexture2D(0,detail.ViewIconID),Left,776,266,266);
+            Track();
+            var plateTexture = assets?.GetPlateTexture2D(detail.ViewPlateID);
+            var profileIcon = assets?.GetIconTexture2D(0,detail.ViewIconID);
+            Picture(plateTexture,Left,572,386,60);
+            Picture(profileIcon,Left,776,266,266);
             Label(Left,977,detail.UserName,68);
             var rate = user.Option.DispRate;
             if (rate == DB.OptionDisprateID.AllDisp || rate == DB.OptionDisprateID.DispRate || rate == DB.OptionDisprateID.DispRateClass || rate == DB.OptionDisprateID.DispRateDan)
@@ -291,18 +315,36 @@ namespace PortRuntime
                 case "MapProcess": case "MapResultProcess": case "GetPresentProcess": case "CircleRewardProcess":
                 case "CollectionGetProcess": case "GetMusicProcess": case "UnlockMusicProcess":
                     Header(Right,306,"PARTY");
+                    bool ready = profileIcon != null && plateTexture != null;
                     for (int i=0; i<Math.Min(5,detail.CharaSlot.Length); i++)
                     {
                         int id = detail.CharaSlot[i], y = 451+i*182;
                         Art(Right,y,410,174,454,i==0 ? 1380 : 1562,410,174);
                         Label(Right+78,y-30,i==0 ? "LEADER" : "SLOT  0"+(i+1),27,192);
+                        bool found = false;
                         foreach (var ch in user.CharaList)
                         {
                             if (ch.ID != id) continue;
-                            Picture(assets?.GetCharacterTexture2D(id),Right-112,y,146,146);
+                            var icon = assets?.GetCharacterTexture2D(id);
+                            found = icon != null;
+                            Picture(icon,Right-112,y,146,146);
                             Label(Right+78,y+28,"Lv. "+ch.DisplayLevel,48,205);
                             break;
                         }
+                        if (id > 0 && !found) ready = false;
+                    }
+                    if (ready && (screen == "MusicSelectProcess" || screen == "MusicSelectInfoProcess" || screen == "SimpleSettingProcess"))
+                    {
+                        var slots = (int[])detail.CharaSlot.Clone();
+                        var track = GameManager.MusicTrackNumber;
+                        var iconId = detail.ViewIconID;
+                        var plateId = detail.ViewPlateID;
+                        refresh = () => {
+                            if (iconId != detail.ViewIconID || plateId != detail.ViewPlateID || rate != user.Option.DispRate) return false;
+                            if (track != GameManager.MusicTrackNumber || slots.Length != detail.CharaSlot.Length) return false;
+                            for (int i=0; i<slots.Length; i++) if (slots[i] != detail.CharaSlot[i]) return false;
+                            return true;
+                        };
                     }
                     break;
                 case "TrackStartProcess": case "MovieTrackStartProcess":
@@ -350,9 +392,16 @@ namespace PortRuntime
                     Pair(940,"PLAY COUNT",detail.PlayCount.ToString());
                     break;
                 default:
-                    Panel(Right,"TRACK");
-                    Label(Right,759,GameManager.MusicTrackNumber.ToString("00"),145);
-                    Label(Right,929,"OF  "+GameManager.GetMaxTrackCount().ToString("00"),50,376,Pink);
+                    Art(Right,800,444,298,454,990,444,298);
+                    if (profileIcon != null && plateTexture != null)
+                    {
+                        var trackNumber = GameManager.MusicTrackNumber;
+                        var iconId = detail.ViewIconID;
+                        var plateId = detail.ViewPlateID;
+                        var rating = detail.Rating;
+                        refresh = () => user.IsEntry && iconId == detail.ViewIconID && plateId == detail.ViewPlateID &&
+                            rating == detail.Rating && rate == user.Option.DispRate && trackNumber == GameManager.MusicTrackNumber;
+                    }
                     break;
             }
         }
@@ -361,7 +410,8 @@ namespace PortRuntime
         {
             var session = score.SessionInfo;
             var music = Singleton<DataManager>.Instance.GetMusic(session.musicId);
-            Panel(Left,GameManager.IsFreedomMode ? "FREEDOM" : "TRACK  "+GameManager.MusicTrackNumber+" / "+GameManager.GetMaxTrackCount());
+            Panel(Left,"NOW PLAYING");
+            Track();
             if (jacket == null || jacketId != session.musicId)
             {
                 jacketId = session.musicId;
@@ -377,12 +427,40 @@ namespace PortRuntime
                 Label(Left,1100,((MusicDifficultyID)session.difficulty).ToString().ToUpperInvariant()+"  "+level,44,376,Pink);
             }
             Panel(Right,"ACHIEVEMENT");
-            Label(Right,632,Percent(score.GetAchivement()),80,396);
-            Pair(863,"MAX POSSIBLE",Percent(score.GetDecTheoryAchivement()));
-            if (score.IsChallenge || score.IsCourse) Pair(1078,"LIFE",score.Life+" / "+score.StartLife);
-            else if (GameManager.IsFreedomMode) Pair(1078,"TIME LEFT",TimeSpan.FromMilliseconds(Math.Max(0,GameManager.GetFreedomModeMSec())).ToString(@"mm\:ss"));
-            else if (game.IsGhostFlag()) Pair(1078,"VS  /  RANK "+game.GetVsRank(0),Percent(game.GetVsAchieve(0)));
-            else if (game.GetPlayerNum()>1 || session.isUtageCoop) Pair(1078,"SYNC",game.GetMaxChainCount(0).ToString());
+            var achievement = Label(Right,632,"",80,396);
+            var possible = Pair(863,"MAX POSSIBLE","");
+            Action extra = null;
+            if (score.IsChallenge || score.IsCourse)
+            {
+                var life = Pair(1078,"LIFE","");
+                extra = () => life.text = score.Life+" / "+score.StartLife;
+            }
+            else if (GameManager.IsFreedomMode)
+            {
+                var time = Pair(1078,"TIME LEFT","");
+                extra = () => time.text = TimeSpan.FromMilliseconds(Math.Max(0,GameManager.GetFreedomModeMSec())).ToString(@"mm\:ss");
+            }
+            else if (game.IsGhostFlag())
+            {
+                var rank = Label(Right,1027,"",32);
+                var vs = Label(Right,1101,"",62,386,Pink);
+                extra = () => { rank.text = "VS  /  RANK "+game.GetVsRank(0); vs.text = Percent(game.GetVsAchieve(0)); };
+            }
+            else if (game.GetPlayerNum()>1 || session.isUtageCoop)
+            {
+                var sync = Pair(1078,"SYNC","");
+                extra = () => sync.text = game.GetMaxChainCount(0).ToString();
+            }
+            decimal last = -1, max = -1;
+            refresh = () => {
+                var current = score.GetAchivement();
+                var theory = score.GetDecTheoryAchivement();
+                if (current != last) achievement.text = Percent(last = current);
+                if (theory != max) possible.text = Percent(max = theory);
+                extra?.Invoke();
+                return jacket != null && ReferenceEquals(score,game.GetGameScore(0)) && jacketId == score.SessionInfo.musicId;
+            };
+            refresh();
         }
 
         private static readonly NoteScore.EScoreType[] Rows = { NoteScore.EScoreType.Tap, NoteScore.EScoreType.Hold,

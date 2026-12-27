@@ -92,7 +92,7 @@ public class LauncherActivity extends Activity {
         online.addView(hint("Optional. Leave the server empty to play offline."));
         server = labeled(online, "Server", net[0], "ALL.Net + Aime host, e.g. 192.168.1.90",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        accessCode = labeled(online, "Access code", net[1], "20 digits, the card CARD taps", InputType.TYPE_CLASS_NUMBER);
+        accessCode = labeled(online, "Access code", net[1], "20 digits for the on-screen Aime reader", InputType.TYPE_CLASS_NUMBER);
         keychip = labeled(online, "Keychip (optional)", net[2], "e.g. A69E-01A88888888",
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         TextView chipHint = hint("Servers like AquaNet link the keychip to your account.");

@@ -21,6 +21,13 @@ namespace PortRuntime
             Height = (Wide ? 1600 : 2560) * Scale / height;
         }
 
+        public bool Scanner(float x, float y)
+        {
+            float dx = (x - cx) / Scale, dy = (cy - y) / Scale;
+            return Wide ? System.Math.Abs(dx + 1040) <= 220 && System.Math.Abs(dy) <= 210
+                        : System.Math.Abs(dx) <= 176 && System.Math.Abs(dy + 416) <= 168;
+        }
+
         public int Select(float x, float y, bool framed, float subY)
         {
             float dx = System.Math.Abs(x - cx) / Scale, dy = (cy - y) / Scale;

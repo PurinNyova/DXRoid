@@ -81,8 +81,6 @@ def frame(texture, wide):
                 draw.line([(x+sign*u,810),(x+sign*(u+44),864),(x+sign*u,918)],'white',20)
             paste(im,texture('BG_dgob_00'),x+sign*150,1094,105)
             paste(im,texture('UI_ADV_Logo_Kira'),x+sign*375,1040,133)
-        paste(im,texture('BG_MirrorBall_01'),800,857,183)
-        paste(im,texture('UI_ADV_Logo_Kira'),870,782,142)
     for right in (False, True):
         dx = 1040 if wide else 520
         paste(im,select_key(right),cx+(dx if right else -dx),1396 if wide else 864,220)
@@ -126,6 +124,21 @@ def build(source):
         paste(sheet,texture('Chara_Frame_Leader' if leader else 'Chara_Frame_01'),547,y,174)
     table = texture('UI_RSL_NotesCorrTable_Base').crop((0,0,704,252))
     paste(sheet,table,1131,1483,454,486)
+    # Reuse the same illuminated reader in the portrait bezel and landscape entry panel.
+    reader = Image.new('RGBA',(440,420))
+    face = ImageDraw.Draw(reader)
+    for pad,color in [(0,'#103597'),(7,'white'),(15,'#15295f'),(25,'#14cbfa'),
+                      (32,'#97ffff'),(39,'#0a1b48'),(48,'#192e60')]:
+        face.rounded_rectangle((pad,pad,439-pad,419-pad),62-pad//2,color)
+    for x in (78,362):
+        for y in (92,258):
+            dx,dy = (1 if x<220 else -1),(1 if y<180 else -1)
+            face.line([(x+dx*36,y),(x,y),(x,y+dy*30)],'#76ffff',7)
+    for x in range(166,275,18):
+        face.rounded_rectangle((x,62,x+10,71),4,'#67fff5')
+    paste(reader,texture('UI_ENT_Parts_Aime'),220,175,324)
+    paste(reader,texture('UI_ENT_AimeTouch_Text_05'),220,317,212)
+    sheet.alpha_composite(reader,(0,1616))
     return sheet
 
 

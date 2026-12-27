@@ -11,6 +11,14 @@ namespace PortRuntime
     public static class PortOverlay
     {
         [DllImport("dxroid")] private static extern uint dxroid_buttons();
+        [DllImport("dxroid")] private static extern void dxroid_tap_card();
+        internal static void TapCard()
+        {
+            if (_off) return;
+            try { dxroid_tap_card(); }
+            catch (DllNotFoundException) { _off = true; }
+            catch (EntryPointNotFoundException) { }
+        }
         [DllImport("dxroid")] private static extern void dxroid_frame(float ms);
         [DllImport("dxroid")] private static extern void dxroid_touch(ulong mask);
         [DllImport("dxroid")] private static extern int dxroid_set_sensors(float[] xy, int[] counts, int[] bits, int n, float radius, float w, float h);

@@ -162,7 +162,11 @@ namespace PortRuntime
                 if (phase != TouchSamplePhase.Canceled)
                 {
                     InputManager.TouchPanelArea area;
-                    if (panel.IsInside(t.position, out area) && area < InputManager.TouchPanelArea.Blank)
+                    if (cfg.StopgapLayout && _framed && Cabinet.ScannerVisible && _layout.Scanner(t.position.x, t.position.y))
+                    {
+                        if (t.phase == TouchPhase.Began) PortOverlay.TapCard();
+                    }
+                    else if (panel.IsInside(t.position, out area) && area < InputManager.TouchPanelArea.Blank)
                     {
                         int bit = (int)area;
                         if (bit >= 0 && bit < 34)

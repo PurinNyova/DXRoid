@@ -181,7 +181,6 @@ final class Overlay extends FrameLayout {
         cab.addView(holdButton("TEST", Kawaii.PINK, Bridge.TEST));
         cab.addView(holdButton("SERVICE", Kawaii.LAVENDER, Bridge.SERVICE));
         cab.addView(holdButton("SELECT", Kawaii.SKY, Bridge.SELECT));
-        cab.addView(smallButton("CARD", Kawaii.MINT, v -> { if (Bridge.OK) { Bridge.tapCard(); toast("Card tapped"); } }));
         col.addView(cab);
         if (!Bridge.OK) col.addView(label("libdxroid.so missing: buttons and graphs are disabled", 11, Kawaii.RED));
 

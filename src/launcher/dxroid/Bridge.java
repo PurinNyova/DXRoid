@@ -32,8 +32,6 @@ final class Bridge {
     static native float radiusView();
     /** Graphics settings for the game: fps cap (0 = none) | MSAA samples << 8 | resolution percent << 16. */
     static native void setGfx(int packed);
-    /** Taps the dummy Aime card (network.ini AccessCode=) once. */
-    static native void tapCard();
 
     private Bridge() {}
 }

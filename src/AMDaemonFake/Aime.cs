@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Hand-written dummy Aime reader (types/members listed in overrides.txt). One reader that "reads" the fixed card
-// AccessCode= from network.ini when the overlay's Card button is tapped while the game is scanning; the card is
+// AccessCode= from network.ini when the cabinet reader is tapped while the game is scanning; the card is
 // resolved to an aime id at the ALL.Net host's AimeDB (registered on first use). No network.ini = no reader.
 using System;
 using System.Runtime.InteropServices;
@@ -13,7 +13,7 @@ namespace AMDaemonFake
         [DllImport("dxroid")] private static extern int dxroid_take_card();
         private static bool _off;
 
-        /// <summary>True once per Card tap in the overlay menu. False off-device (no libdxroid).</summary>
+        /// <summary>True once per reader tap. False off-device (no libdxroid).</summary>
         public static bool Take()
         {
             if (_off) return false;
