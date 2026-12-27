@@ -45,7 +45,7 @@ IL2CPP ARM64 is an ARM64-only build, so it does not run on the x86 emulator; mod
 
 You need a Windows 10/11 PC, your own **1.65 JAP** `Package` folder and an Android 8.0+ device with OpenGL ES 3.0. Keep the game folder read-only. You'll build two things: an **APK** to install and a **DXRoid data folder** to copy to Android. Keep both private.
 
-Allow about **14 GB on the PC** for ARM64 or **10 GB** for Mono, plus **66 GB** for game data (**11 GB** without movies). If you write directly to a microSD card, the extra space for game data is needed on that card.
+Allow about **14 GB on the PC** for ARM64 or **10 GB** for Mono, plus **66 GB** for game data (**11 GB** without movies). If you write directly to a microSD card, the extra space for game data is needed on that card. The optional Windows restore files add about 1.5 GB, or 4.5 GB on a microSD card with 128 KB clusters.
 
 | Target | Device | APK in `work\apk\` |
 |---|---|---|
@@ -60,7 +60,7 @@ Allow about **14 GB on the PC** for ARM64 or **10 GB** for Mono, plus **66 GB** 
 1. From the [same release](https://github.com/PurinNyova/DXRoid/releases/latest), download **Source code (zip)** and **`dxroid-setup.exe`**. Extract the ZIP outside your game folder. Place the EXE **beside `tools\`** in the extracted folder. Setup requires Microsoft Edge WebView2.
 2. Run Setup. Select the game's **`Package` folder** containing `mai2.ini` and the `*_Data` directory. Choose your target from the table above.
 3. **Use ASTC 4×4 textures** is on by default. Turn it off if any target lacks ASTC LDR support or you're unsure. ASTC can reduce GPU memory use but adds build time and may introduce compression artifacts.
-4. For a first install, leave **Create a data folder** checked. Choose a destination such as `G:\DXRoid` on a microSD card or `C:\AndroidData\DXRoid` on the PC. **Skip movies** saves space but leaves song backgrounds black. If you already have compatible Android data, uncheck **Create a data folder**. Regenerating it overwrites `mai2.ini`; back up your settings first.
+4. For a first install, leave **Create a data folder** checked. Choose a destination such as `G:\DXRoid` on a microSD card or `C:\AndroidData\DXRoid` on the PC. **Skip movies** saves space but leaves song backgrounds black. **Include Windows restore files** is on by default; see [Restore the Windows game](#restore-the-windows-game). If you already have compatible Android data, uncheck **Create a data folder**. Regenerating it overwrites `mai2.ini`; back up your settings first.
 5. Press **Go**. Setup downloads missing tools into `work\` and builds the APKs. When it finishes, click **Open APK folder** and skip to [Install and launch](#install-and-launch).
 
 ### Option B: PowerShell
@@ -81,7 +81,7 @@ $pwsh = if (Test-Path .\work\pwsh\pwsh.exe) { '.\work\pwsh\pwsh.exe' } else { 'p
 
 Change `arm64` to the desired target or quote a list such as `'arm64,armv7'`. Omitting `-Targets` builds all three. Add `-Astc` for compatible devices. The build must report `patches verified` before packaging.
 
-For a first install, change the output path below to a writable folder outside `Package`. Add `-NoMovies` to skip movies. Skip this command if you already have compatible data. **Rebuilding the folder overwrites its `mai2.ini`.**
+For a first install, change the output path below to a writable folder outside `Package`. Add `-NoMovies` to skip movies or `-NoWindowsFiles` to leave out the [Windows restore files](#restore-the-windows-game). Skip this command if you already have compatible data. **Rebuilding the folder overwrites its `mai2.ini`.**
 
 ```powershell
 & $pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\make_data_folder.ps1 -Package $pkg -Out 'G:\DXRoid'
@@ -97,6 +97,15 @@ For a first install, change the output path below to a writable folder outside `
 
 > [!WARNING]
 > Keep persistent data outside `Android/data/`. Android may clear app-specific folders when installing or uninstalling the app. Back up private data before uninstalling.
+
+## Restore the Windows game
+
+By default the data folder includes `windows\`: exact copies of the original files that Android converts or doesn't use, without logs and crash dumps. DXRoid ignores this folder.
+
+To rebuild the PC game, connect the card or copy the whole `DXRoid` folder to a PC, run `windows\restore.bat` and enter a **new** folder on the PC with enough free space. It only reads the `DXRoid` folder. Folders made with **Skip movies** restore without song videos. Drivers and anything else outside the original `Package` folder are not included.
+
+> [!WARNING]
+> `windows\` contains your game's programs and PC configs, including any keychip or server settings. Android apps with storage access can read them. Don't share the folder. Untick the option if you don't want them on the device.
 
 ## Install with an agent
 
