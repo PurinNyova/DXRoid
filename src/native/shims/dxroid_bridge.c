@@ -34,8 +34,11 @@ static struct {
     float x[MAX_VERTS], y[MAX_VERTS], bb[MAX_SENSORS][4], r2, w, h;
     int start[MAX_SENSORS], count[MAX_SENSORS], bit[MAX_SENSORS], n;
 } g_s;
-static atomic_flag g_lock = ATOMIC_FLAG_INIT; // set_sensors (game thread) vs hit tests (UI thread); both are short
-static _Atomic uint64_t g_ptr[MAX_POINTERS], g_latch;
+static atomic_flag g_lock = ATOMIC_FLAG_INIT; // game thread (set_sensors, take_touch) vs hit tests (UI thread); all short
+// Under g_lock: sensors under each pointer, sensors newly entered since the last read (g_tap: by a new contact),
+// and the last two masks the game was given.
+static uint64_t g_ptr[MAX_POINTERS], g_down, g_tap, g_given, g_given2;
+static uint32_t g_active; // pointers currently on the screen
 static _Atomic uint32_t g_samples; // every touch sample ever hit-tested (menu: samples per frame)
 static _Atomic float g_radius_view; // finger radius as a fraction of the screen width (menu: finger circles)
 
@@ -98,14 +101,22 @@ EXPORT int dxroid_set_sensors(const float *xy, const int *counts, const int *bit
 // count once), 2 cancel.
 EXPORT void dxroid_touch_event(int id, int action, const float *xy, int n) {
     if (id < 0 || id >= MAX_POINTERS) return;
-    if (action == 2) { atomic_store(&g_ptr[id], 0); return; }
-    uint64_t any = 0, last = 0;
+    uint32_t me = 1u << id;
     lock();
-    for (int i = 0; i < n; i++) { last = hit(xy[2 * i] * g_s.w, (1 - xy[2 * i + 1]) * g_s.h); any |= last; }
+    int fresh = !(g_active & me);
+    if (action == 2 || (action == 1 && fresh)) n = 0; // an up can be fed twice (GameActivity.onTouchEvent)
+    uint64_t others = 0, cur = g_ptr[id];
+    for (int i = 0; i < MAX_POINTERS; i++) if (i != id) others |= g_ptr[i];
+    for (int i = 0; i < n; i++) {
+        uint64_t h = hit(xy[2 * i] * g_s.w, (1 - xy[2 * i + 1]) * g_s.h), rise = h & ~(cur | others);
+        g_down |= rise;
+        if (fresh && i == 0) g_tap |= rise;
+        cur = h;
+    }
+    g_ptr[id] = action ? 0 : cur;
+    g_active = action ? g_active & ~me : g_active | me;
     unlock();
     if (n > 0) atomic_fetch_add(&g_samples, (uint32_t)n);
-    atomic_fetch_or(&g_latch, any);
-    atomic_store(&g_ptr[id], action == 1 ? 0 : last);
 }
 
 // Touch mode: -1 until the game reports port.ini's TouchEvents, then 0 per-frame / 1 events; the menu flips it.
@@ -145,10 +156,18 @@ static _Atomic int g_gfx;
 EXPORT int dxroid_gfx(void) { return atomic_load(&g_gfx); }
 EXPORT void dxroid_set_gfx(int packed) { atomic_store(&g_gfx, packed); }
 
-// Sensors under a finger now, plus every sensor any sample crossed since the last call. Game thread, once per frame.
+// Sensors under a finger now, plus every sensor newly entered since the last call. Game thread, once per frame.
+// The game only judges off->on edges, so a sensor released and tapped again since the last call reads off once, then on.
 EXPORT uint64_t dxroid_take_touch(void) {
-    uint64_t m = atomic_exchange(&g_latch, 0);
-    for (int i = 0; i < MAX_POINTERS; i++) m |= atomic_load(&g_ptr[i]);
+    lock();
+    uint64_t m = g_down, retap = g_tap & g_given;
+    for (int i = 0; i < MAX_POINTERS; i++) m |= g_ptr[i];
+    // A one-frame gap without a new contact is a finger wobbling on a border: drop it like the game's own filter does.
+    m &= ~(retap | (g_given2 & ~g_given & ~g_tap));
+    g_down = g_tap = retap;
+    g_given2 = g_given;
+    g_given = m;
+    unlock();
     return m;
 }
 

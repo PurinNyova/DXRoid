@@ -47,7 +47,7 @@ int main(void) {
     CHECK(dxroid_take_touch() == ((1ull << 0) | (1ull << 5)));  // radius 2: both sides of the border
     float slide[] = { 0.05f, 0.55f, 0.15f, 0.55f, 0.50f, 0.55f }; // one batched event crossing both, ending off-panel
     dxroid_touch_event(0, 0, slide, 3);
-    CHECK(dxroid_take_touch() == ((1ull << 0) | (1ull << 5)));  // the in-between samples still count once
+    CHECK(dxroid_take_touch() == (1ull << 5));                  // in-between sample counts once; bit 0 releases at once
     CHECK(dxroid_take_touch() == 0);                            // finger now off the sensors
     float p2[] = { 0.15f, 0.55f };
     dxroid_touch_event(3, 0, p2, 1);                            // quick tap: down and up before the game reads
@@ -59,6 +59,38 @@ int main(void) {
     CHECK(dxroid_take_touch() == ((1ull << 0) | (1ull << 5)));
     dxroid_touch_event(1, 2, NULL, 0);                          // cancel
     dxroid_touch_event(2, 1, NULL, 0);                          // up with no samples
+    CHECK(dxroid_take_touch() == 0);
+    dxroid_take_touch();
+    // Fast re-taps: every new contact must reach the game as its own off->on edge.
+    dxroid_touch_event(1, 0, p1, 1);
+    CHECK(dxroid_take_touch() == 1);
+    dxroid_touch_event(1, 1, p1, 1);
+    dxroid_touch_event(1, 1, p1, 1);                            // same up fed twice
+    CHECK(dxroid_take_touch() == 0);                            // released on the very next frame
+    dxroid_touch_event(1, 0, p1, 1);
+    CHECK(dxroid_take_touch() == 1);                            // on/off/on taps are kept
+    dxroid_touch_event(1, 1, p1, 1);
+    dxroid_touch_event(2, 0, p1, 1);                            // lifted and tapped by another finger within one frame
+    dxroid_touch_event(2, 1, p1, 1);
+    CHECK(dxroid_take_touch() == 0);
+    CHECK(dxroid_take_touch() == 1);
+    CHECK(dxroid_take_touch() == 0);
+    dxroid_take_touch();
+    // A held finger wobbling over a border makes no extra taps.
+    float off[] = { 0.50f, 0.55f }, wobble[] = { 0.50f, 0.55f, 0.05f, 0.55f };
+    dxroid_touch_event(1, 0, p1, 1);
+    CHECK(dxroid_take_touch() == 1);
+    dxroid_touch_event(1, 0, wobble, 2);
+    CHECK(dxroid_take_touch() == 1);                            // off and back within a frame stays held
+    dxroid_touch_event(2, 0, p1, 1);
+    dxroid_touch_event(2, 1, p1, 1);
+    CHECK(dxroid_take_touch() == 1);                            // second finger on a held sensor doesn't break the hold
+    dxroid_touch_event(1, 0, off, 1);
+    CHECK(dxroid_take_touch() == 0);
+    dxroid_touch_event(1, 0, p1, 1);
+    CHECK(dxroid_take_touch() == 0);                            // one-frame gap filtered
+    CHECK(dxroid_take_touch() == 1);
+    dxroid_touch_event(1, 2, NULL, 0);
     CHECK(dxroid_take_touch() == 0);
     dxroid_touch_event(99, 0, p1, 1);                           // bad pointer id ignored
     CHECK(dxroid_take_touch() == 0);
