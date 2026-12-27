@@ -3,6 +3,41 @@
 // GPL-3.0-only; see THIRD_PARTY_NOTICES.md). Kept independent of UnityEngine/Assembly-CSharp for host tests.
 namespace PortRuntime
 {
+    // Shared by the camera, overlay and hit tests. Input pixels have their origin at bottom left.
+    internal struct CabinetLayout
+    {
+        public readonly bool Wide;
+        public readonly float Scale, Width, Height;
+        private readonly float cx, cy;
+
+        public CabinetLayout(int width, int height, bool framed)
+        {
+            Wide = framed && width > height;
+            cx = width * .5f;
+            cy = height * .5f;
+            Scale = Wide ? System.Math.Min(width / 2560f, height / 1600f)
+                         : System.Math.Min(width / 1440f, height / 2560f);
+            Width = (Wide ? 1600 : 1440) * Scale / width;
+            Height = (Wide ? 1600 : 2560) * Scale / height;
+        }
+
+        public bool Scanner(float x, float y)
+        {
+            float dx = (x - cx) / Scale, dy = (cy - y) / Scale;
+            return Wide ? System.Math.Abs(dx + 1040) <= 220 && System.Math.Abs(dy) <= 210
+                        : System.Math.Abs(dx) <= 176 && System.Math.Abs(dy + 416) <= 168;
+        }
+
+        public int Select(float x, float y, bool framed, float subY)
+        {
+            float dx = System.Math.Abs(x - cx) / Scale, dy = (cy - y) / Scale;
+            if (framed && System.Math.Abs(dx - (Wide ? 1040 : 520)) <= 118 &&
+                System.Math.Abs(dy - (Wide ? 596 : -416)) <= 100)
+                return x < cx ? 1 : 2;
+            return !Wide && dx <= 720 && dy >= -1280 && dy < (0.5f - subY) * 2560 ? 1 : 0;
+        }
+    }
+
     /// <summary>
     /// Sub-frame touch and button latch for asynchronous/external input sources (e.g. native touch or USB
     /// controller bridges). Caller serializes access.

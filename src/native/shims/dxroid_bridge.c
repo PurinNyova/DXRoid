@@ -135,7 +135,7 @@ EXPORT uint32_t dxroid_touch_samples(void) { return atomic_load(&g_samples); }
 
 EXPORT float dxroid_radius_view(void) { return atomic_load(&g_radius_view); }
 
-// Card button in the menu: one tap = one dummy Aime card read (AMDaemon fake polls while the game scans).
+// Cabinet reader: one tap = one dummy Aime card read (AMDaemon fake polls while the game scans).
 static _Atomic int g_card;
 EXPORT void dxroid_tap_card(void) { atomic_store(&g_card, 1); }
 EXPORT int dxroid_take_card(void) { return atomic_exchange(&g_card, 0); }
@@ -224,11 +224,6 @@ JNIEXPORT jint JNICALL Java_dxroid_Bridge_touchSamples(JNIEnv *env, jclass cls) 
 JNIEXPORT jfloat JNICALL Java_dxroid_Bridge_radiusView(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     return dxroid_radius_view();
-}
-
-JNIEXPORT void JNICALL Java_dxroid_Bridge_tapCard(JNIEnv *env, jclass cls) {
-    (void)env; (void)cls;
-    dxroid_tap_card();
 }
 
 JNIEXPORT void JNICALL Java_dxroid_Bridge_setGfx(JNIEnv *env, jclass cls, jint packed) {

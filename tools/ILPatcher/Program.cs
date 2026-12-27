@@ -160,6 +160,18 @@ internal static class Program
             gk.Append(Instruction.Create(OpCodes.Ret));
             Console.WriteLine($"{AssemblyCSharp}: PortInput.Update() before UpdateTouchPanel; DebugInput.GetKey -> PortInput.GetKey");
 
+            // Observe the actual lifecycle (queued processes may not be visible yet). Leave the original calls intact.
+            var cabinet = portAsm.MainModule.GetType("PortRuntime.Cabinet");
+            foreach (var (method, callback) in new[] { ("Update", "OnStart"), ("LateUpdate", "OnRelease") })
+            {
+                var body = cs.MainModule.GetType("Manager.ProcessManager").Methods.Single(m => m.Name == method).Body;
+                var site = body.Instructions.Single(i => i.OpCode == OpCodes.Callvirt && i.Operand is MethodReference r
+                    && r.DeclaringType.FullName == "Process.ProcessBase" && r.Name == callback);
+                var lifecycle = body.GetILProcessor();
+                lifecycle.InsertBefore(site, Instruction.Create(OpCodes.Dup));
+                lifecycle.InsertBefore(site, Instruction.Create(OpCodes.Call, cs.MainModule.ImportReference(cabinet.Methods.Single(m => m.Name == callback))));
+            }
+
             // ConfirmEntry treats every ring button EXCEPT its two on-screen choices as an operator
             // hurry-up: tap = -30 s (b__7_1), 200 ms hold = 50x timer speed (b__7_2). On a touch screen
             // each rim touch mirrors to a ring button, so exploring the entry screen craters the timer.
@@ -520,6 +532,14 @@ internal static class Program
                 if (prevTp == null || prevTp.OpCode != OpCodes.Call || prevTp.Operand is not MethodReference pu
                     || pu.DeclaringType.FullName != PortInputType || pu.Name != "Update")
                     throw new InvalidOperationException("GameMain::Update does not call PortInput.Update() before UpdateTouchPanel()");
+
+                foreach (var callback in new[] { "OnStart", "OnRelease" })
+                {
+                    var hook = module.GetType("Manager.ProcessManager").Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
+                        .Single(i => i.OpCode == OpCodes.Call && i.Operand is MethodReference r && r.DeclaringType.FullName == "PortRuntime.Cabinet" && r.Name == callback);
+                    if (hook.Previous.OpCode != OpCodes.Dup || hook.Next.Operand is not MethodReference next || next.Name != callback)
+                        throw new InvalidOperationException("Invalid cabinet lifecycle hook: " + callback);
+                }
 
                 var getKey = module.GetType("DebugInput")?.Methods.SingleOrDefault(m => m.Name == "GetKey")
                     ?? throw new InvalidOperationException("DebugInput::GetKey not found");

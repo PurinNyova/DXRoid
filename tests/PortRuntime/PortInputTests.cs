@@ -29,6 +29,7 @@ namespace PortRuntime.Tests
                 TestPortInputStateParity();
                 TestTouchFrameTracker();
                 TestSelectPulse();
+                TestCabinet();
                 TestPortConfig();
                 TestPortFs();
                 TestLoadWorkers();
@@ -68,6 +69,41 @@ namespace PortRuntime.Tests
         }
 
         // 1:1 parity checks with src/native/tests/input_state_test.cpp.
+        private static void TestCabinet()
+        {
+            // Worked examples in docs/landscape-subscreen.md (render pixels).
+            foreach (var (width,height,edge,readerX) in new[] {
+                (2560,1600,1600,240), (1920,1200,1200,180), (1920,1080,1080,258),
+                (2400,1080,1080,498), (1600,1200,1000,150) })
+            {
+                var layout = new CabinetLayout(width,height,true);
+                Check(Math.Abs(layout.Width*width-edge)<.01 && Math.Abs(layout.Height*height-edge)<.01,"landscape square size");
+                Check(Math.Abs(width/2f-1040*layout.Scale-readerX)<.01 && layout.Scanner(readerX,height/2f),"landscape scanner center");
+            }
+            Check(!new CabinetLayout(1200,1200,true).Wide && new CabinetLayout(1201,1200,true).Wide,"square orientation boundary");
+            foreach (var dims in new[] { (1600,2560), (1200,1920), (800,1280), (1080,2400), (1200,1600), (720,1280) })
+            {
+                int w = dims.Item1, h = dims.Item2;
+                var p = new CabinetLayout(w,h,true);
+                var l = new CabinetLayout(h,w,true);
+                Check(!p.Wide && l.Wide && !new CabinetLayout(h,w,false).Wide, "orientation and unframed boot");
+                Check(Math.Abs(l.Width*h-l.Height*w)<.01 && l.Height<=1, "square landscape camera");
+                Check(2*1267*l.Scale <= h, "both landscape panels fit");
+                Check(Math.Abs(p.Width*w*1920-p.Height*h*1080)<1, "portrait aspect");
+                Check(p.Select(w/2,h/2+1000*p.Scale,true,.77f)==1, "sub screen shortcut");
+                Check(l.Select(h/2,w*.96f,true,.77f)==0, "top of ring is not select");
+                Check(p.Scanner(w/2,h/2+416*p.Scale) && !p.Scanner(w/2,h/2+600*p.Scale),"portrait reader bounds");
+                Check(l.Scanner(h/2-1040*l.Scale,w/2) && !l.Scanner(h/2-800*l.Scale,w/2),"left reader clears playfield");
+                Check(!p.Scanner(w/2-520*p.Scale,h/2+416*p.Scale) && !l.Scanner(h/2-1040*l.Scale,w/2-596*l.Scale),"select clears reader");
+                for(int side=-1;side<=1;side+=2)
+                {
+                    int expected=side<0?1:2;
+                    Check(p.Select(w/2+side*520*p.Scale,h/2+416*p.Scale,true,.77f)==expected,"portrait select");
+                    Check(l.Select(h/2+side*1040*l.Scale,w/2-596*l.Scale,true,.77f)==expected,"landscape select");
+                }
+            }
+        }
+
         private static void TestPortInputStateParity()
         {
             var s = new PortInputState();

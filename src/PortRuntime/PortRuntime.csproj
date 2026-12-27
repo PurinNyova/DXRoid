@@ -22,6 +22,10 @@
 
   <ItemGroup>
     <!-- Compile-time only: the patched Assembly-CSharp references PortRuntime back (Mono resolves the cycle). -->
+    <Reference Include="UnityEngine.UIModule;UnityEngine.TextRenderingModule;UnityEngine.UnityWebRequestModule;UnityEngine.UnityWebRequestTextureModule">
+      <HintPath>$(GameManagedDir)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Assembly-CSharp">
       <HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>

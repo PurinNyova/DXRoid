@@ -8,6 +8,18 @@
 
 This gets the original managed DLLs of a Unity arcade game running against **your own** game data on a stock Unity 2018.4.7f1 Android player. Nothing game-related ships with it, and nothing gets decompiled or recompiled. Licence is GPL-3.0; `THIRD_PARTY_NOTICES.md` lists code borrowed from upstream projects (LGPL-2.1 and GPL-3).
 
+## Screenshots
+
+Captured on a Galaxy Tab S7. Game displays, private fields and performance readouts are masked. Background and card artwork are replaced for publication. Select an image for a larger view.
+
+| Launcher | Portrait |
+|:---:|:---:|
+| [![Storage, online play and game data settings](docs/screenshots/launcher.png)](docs/screenshots/launcher.png) | [![Portrait cabinet with the card reader between the two Select buttons](docs/screenshots/portrait.png)](docs/screenshots/portrait.png) |
+
+| Landscape | Floating menu, performance graph and touch sensors |
+|:---:|:---:|
+| [![Centered playfield with the reader on the left](docs/screenshots/landscape.png)](docs/screenshots/landscape.png) | [![Cabinet controls, overlays, touch and graphics settings](docs/screenshots/overlays.png)](docs/screenshots/overlays.png) |
+
 ## Playability tracker
 
 ✅ works · 🟡 partial · ❔ untested · ❌ not working · ⏳ not started. Details in `handoff.md`.
@@ -200,11 +212,15 @@ To open the launcher via ADB:
 & $adb -s <serial> logcat -v time -s Unity CriAudio CriVideo CriWare    # watch the boot
 ```
 
-The first boot takes a couple of minutes on the emulator. Tap the rim zones for ring buttons 1–8, and the top part of the screen for Select.
+The first boot takes a couple of minutes on the emulator. Tap the rim zones for ring buttons 1-8.
 
-**Floating menu.** A round button floats on top of the game. Drag it anywhere (it snaps to the nearest side and fades after a few seconds); tap it to open the menu:
+**Screen layout.** Enable Android auto-rotate and turn the device after launching the game. Portrait keeps the upper display and its 1P Select shortcut. Landscape centers the playfield and puts profile, party, song and result information on either side. The blue triangle sends 1P Select and the pink triangle sends 2P Select in either orientation. Only the 1P playfield is displayed. Startup, test and error screens keep the full monitor. The launcher stays in portrait.
 
-- **Cabinet buttons:** TEST, SERVICE and SELECT, held while your finger is down. TEST opens the operator test menu. CARD taps the card from `network.ini` (online play).
+Contributors: see the [landscape sub-screen guide](docs/landscape-subscreen.md) for panel logic, aspect ratios, touch mapping and testing.
+
+**Floating menu.** A round button stays above the game. Drag it anywhere (it snaps to the nearest side); tap it to open the menu:
+
+- **Cabinet buttons:** TEST, SERVICE and SELECT, held while your finger is down. TEST opens the operator test menu.
 - **Overlays:** a performance graph (frame times with 60/30 fps lines, FPS, RAM and CPU of the app), a live map of the 34 touch sensors the game sees, and a log viewer (this app's logcat, with an errors-only filter).
 - **Touch:** switch between event touch (every touch sample, with a finger size) and the old once-per-frame reading, and a finger size slider, both live. They start from `TouchEvents` / `TouchRadius` in `port.ini` each launch. With the touch map on, each finger is drawn as a circle the size the game uses.
 - **Performance graph extras:** device temperature (and Android's throttling level, when it reports one) and touch samples per game frame.
@@ -217,11 +233,11 @@ Fill in **Server address**, **Access code** and (optionally) **Keychip** on the 
 
 ```ini
 Server=192.168.1.90          ; ALL.Net host (host, host:port or URL); no file = offline, as before
-AccessCode=01234567890123456789 ; 20-digit card number the Card button logs in with
+AccessCode=01234567890123456789 ; 20-digit card number the Aime reader logs in with
 ;Keychip=A69E-01A88888888    ; optional, defaults to this
 ```
 
-At boot the port does the ALL.Net PowerOn login and passes the title-server URL to the game, so the network checks go GOOD and game data, events and saves go through the server. Tested against a self-hosted [AquaDX](https://github.com/MewoLab/AquaDX). On the entry screen, tap **CARD** in the floating menu to "touch" your card. It's looked up (and registered on first use) at the server's AimeDB.
+At boot the port does the ALL.Net PowerOn login and passes the title-server URL to the game, so the network checks go GOOD and game data, events and saves go through the server. Tested against a self-hosted [AquaDX](https://github.com/MewoLab/AquaDX). On the entry screen, tap the **Aime reader** between the two Select buttons in portrait or on the left panel in landscape. The server looks up your card in AimeDB and registers it on first use.
 
 ### Optional: tweaks and mods
 

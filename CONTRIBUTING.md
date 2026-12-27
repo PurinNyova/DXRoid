@@ -19,6 +19,8 @@ Heads up on what's buildable without a game dump:
 
 If you don't own the game, you can still work in those areas; a maintainer will run the DLL-dependent checks against the real assemblies before merging.
 
+For changes to the cabinet, read the [landscape sub-screen contributor guide](docs/landscape-subscreen.md). It covers panel data, refresh behavior, aspect ratios, artwork, touch calibration and device testing.
+
 ## The checks your PR must pass
 
 Run these from the repo root and make sure they pass before you push:
