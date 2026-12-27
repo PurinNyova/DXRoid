@@ -29,6 +29,7 @@ namespace PortRuntime.Tests
                 TestPortInputStateParity();
                 TestTouchFrameTracker();
                 TestSelectPulse();
+                TestCabinet();
                 TestPortConfig();
                 TestPortFs();
                 TestLoadWorkers();
@@ -68,6 +69,28 @@ namespace PortRuntime.Tests
         }
 
         // 1:1 parity checks with src/native/tests/input_state_test.cpp.
+        private static void TestCabinet()
+        {
+            foreach (var dims in new[] { (1600,2560), (1080,2400), (1200,1600), (720,1280) })
+            {
+                int w = dims.Item1, h = dims.Item2;
+                var p = new CabinetLayout(w,h,true);
+                var l = new CabinetLayout(h,w,true);
+                Check(!p.Wide && l.Wide && !new CabinetLayout(h,w,false).Wide, "orientation and unframed boot");
+                Check(Math.Abs(l.Width*h-l.Height*w)<.01 && l.Height<=1, "square landscape camera");
+                Check(2*1267*l.Scale <= h, "both landscape panels fit");
+                Check(Math.Abs(p.Width*w*1920-p.Height*h*1080)<1, "portrait aspect");
+                Check(p.Select(w/2,h/2+1000*p.Scale,true,.77f)==1, "sub screen shortcut");
+                Check(l.Select(h/2,w*.96f,true,.77f)==0, "top of ring is not select");
+                for(int side=-1;side<=1;side+=2)
+                {
+                    int expected=side<0?1:2;
+                    Check(p.Select(w/2+side*520*p.Scale,h/2+416*p.Scale,true,.77f)==expected,"portrait select");
+                    Check(l.Select(h/2+side*1040*l.Scale,w/2-596*l.Scale,true,.77f)==expected,"landscape select");
+                }
+            }
+        }
+
         private static void TestPortInputStateParity()
         {
             var s = new PortInputState();

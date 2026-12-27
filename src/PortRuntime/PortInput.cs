@@ -21,7 +21,12 @@ namespace PortRuntime
         private static readonly object ExternalLock = new object();
         private static readonly PortInputState External = new PortInputState();
         private static readonly TouchFrameTracker TouchTracker = new TouchFrameTracker();
+        private static readonly TouchFrameTracker SecondSelect = new TouchFrameTracker();
         private static readonly SelectPulse SelectHold = new SelectPulse();
+        private static readonly SelectPulse SelectHold2 = new SelectPulse();
+        private static CabinetLayout _layout;
+        private static bool _framed, _select2;
+        private static KeyCode _selectKey2;
 
         private static int _frame = -1;
         private static ulong _touch;
@@ -63,6 +68,7 @@ namespace PortRuntime
         {
             PortBoot.Update();
             Sample();
+            if (PortConfig.Current.StopgapLayout) Cabinet.Frame();
             PortOverlay.Frame(Time.unscaledDeltaTime * 1000f, _touch);
             PortOverlay.ApplyGraphics();
             PortMods.Init(); // one-shot: boots the MelonLoader mod stack (AquaMai) if deployed
@@ -90,6 +96,7 @@ namespace PortRuntime
             Sample();
             if (_buttonKeys == null) return false;
             if (key == _selectKey) return _select;
+            if (key == _selectKey2) return _select2;
             if (key == _testKey) return (_system & PortInputState.TestBit) != 0;
             if (key == _serviceKey) return (_system & PortInputState.ServiceBit) != 0;
             for (int i = 0; i < 8; i++)
@@ -124,7 +131,10 @@ namespace PortRuntime
                 // MouseTouchPanel.Start has not registered yet (or scene is unloading).
                 if (PortOverlay.TouchReady) PortOverlay.TakeTouch(); // drop touches made with no panel on screen
                 TouchTracker.Reset();
+                SecondSelect.Reset();
                 SelectHold.Reset();
+                SelectHold2.Reset();
+                _select2 = false;
                 _touch = extTouch & PortInputState.TouchMask;
                 _buttons = extButtons & PortInputState.RingButtonMask;
                 _select = (extButtons & PortInputState.SelectBit) != 0;
@@ -140,13 +150,14 @@ namespace PortRuntime
             bool allowSelectZone = cfg.SelectHoldFrames > 0 && cam != null;
 
             TouchTracker.BeginFrame();
+            SecondSelect.BeginFrame();
             int touchCount = Input.touchCount;
             for (int i = 0; i < touchCount; i++)
             {
                 var t = Input.GetTouch(i);
                 var phase = ToSamplePhase(t.phase);
                 ulong hitTouch = 0;
-                bool hitSelect = false;
+                int select = 0;
 
                 if (phase != TouchSamplePhase.Canceled)
                 {
@@ -157,19 +168,22 @@ namespace PortRuntime
                         if (bit >= 0 && bit < 34)
                             hitTouch = 1UL << bit;
                     }
-                    // The cabinet's Select button sits above the screen; on a phone, the sub-monitor (top ~23%) is it.
-                    else if (allowSelectZone && cam.ScreenToViewportPoint(t.position).y > cfg.SelectViewportY)
+                    // The original upper-screen shortcut remains available in portrait.
+                    else if (allowSelectZone)
                     {
-                        hitSelect = true;
+                        select = cfg.StopgapLayout ? _layout.Select(t.position.x, t.position.y, _framed, cfg.SelectViewportY)
+                            : cam.ScreenToViewportPoint(t.position).y > cfg.SelectViewportY ? 1 : 0;
                     }
                 }
 
-                TouchTracker.Feed(t.fingerId, phase, hitTouch, hitSelect);
+                TouchTracker.Feed(t.fingerId, phase, hitTouch, select == 1);
+                if (select == 2) SecondSelect.Feed(t.fingerId, phase, 0, true);
             }
 
             ulong touchMask;
             bool rawSelect;
             TouchTracker.EndFrame(out touchMask, out rawSelect);
+            SecondSelect.EndFrame(out _, out bool raw2);
             // Event-driven sensors: every Android sample between frames, with a finger radius (libdxroid).
             // Unity's per-frame points above still drive the Select zone.
             if (PortOverlay.TouchReady)
@@ -180,6 +194,7 @@ namespace PortRuntime
             }
 
             bool pulsedSelect = SelectHold.Step(rawSelect, cfg.SelectHoldFrames);
+            _select2 = SelectHold2.Step(raw2, cfg.SelectHoldFrames);
 
             _touch = (touchMask | extTouch) & PortInputState.TouchMask;
             _buttons = (cfg.MirrorRingButtons ? (uint)(touchMask & PortInputState.RingButtonMask) : 0u)
@@ -274,6 +289,7 @@ namespace PortRuntime
             for (int i = 0; i < 8; i++)
                 _buttonKeys[i] = (KeyCode)KeyCodeIDEnum.GetValue(JvsButtonIDEnum.GetSubstituteKey(JvsButtonID.Button1_1P + i));
             _selectKey = (KeyCode)KeyCodeIDEnum.GetValue(JvsButtonIDEnum.GetSubstituteKey(JvsButtonID.Select_1P));
+            _selectKey2 = (KeyCode)KeyCodeIDEnum.GetValue(JvsButtonIDEnum.GetSubstituteKey(JvsButtonID.Select_2P));
             _testKey = (KeyCode)KeyCodeIDEnum.GetValue(JvsButtonIDEnum.GetSubstituteKey(JvsButtonID.Test));
             _serviceKey = (KeyCode)KeyCodeIDEnum.GetValue(JvsButtonIDEnum.GetSubstituteKey(JvsButtonID.Service));
         }
@@ -285,17 +301,26 @@ namespace PortRuntime
             int h = Screen.height;
             if (cam == null || w <= 0 || h <= 0)
                 return;
-            if (ReferenceEquals(cam, _layoutCam) && w == _layoutWidth && h == _layoutHeight)
+            bool framed = Cabinet.Visible;
+            if (ReferenceEquals(cam, _layoutCam) && w == _layoutWidth && h == _layoutHeight && framed == _framed)
                 return;
 
             _layoutCam = cam;
             _layoutWidth = w;
             _layoutHeight = h;
+            _framed = framed;
+            _layout = new CabinetLayout(w, h, framed);
+            TouchTracker.Reset();
+            SecondSelect.Reset();
+            SelectHold.Reset();
+            SelectHold2.Reset();
 
             // The scene centres the camera between both 1080x1920 monitors; show only 1P (x=-540), letterboxed.
             // Stopgap until AquaMai (or its port) handles monitor layout; disable via StopgapLayout=0 in port.ini.
             var p = cam.transform.position;
             p.x = -540f;
+            p.y = _layout.Wide ? -420f : 0f;
+            cam.orthographicSize = _layout.Wide ? 540f : 960f;
             cam.transform.position = p;
             // The 2P mask extends 160 units past its left edge, and transitions reach even farther.
             var right = GameObject.Find("/RightMonitor");
@@ -305,9 +330,8 @@ namespace PortRuntime
                 pos.x = 2700f;
                 right.transform.position = pos;
             }
-            float target = 1080f / 1920f;
-            float a = (float)w / h;
-            cam.rect = a > target ? new Rect((1f - target / a) / 2f, 0f, target / a, 1f) : new Rect(0f, 0f, 1f, a / target);
+            cam.rect = new Rect((1f - _layout.Width) / 2f, (1f - _layout.Height) / 2f, _layout.Width, _layout.Height);
+            cam.aspect = _layout.Wide ? 1f : 1080f / 1920f;
 
             // MeshButton.Awake baked the sensor polygons to screen space with the old camera; bake them again.
             if (_buttonListField == null)

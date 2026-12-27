@@ -200,7 +200,9 @@ To open the launcher via ADB:
 & $adb -s <serial> logcat -v time -s Unity CriAudio CriVideo CriWare    # watch the boot
 ```
 
-The first boot takes a couple of minutes on the emulator. Tap the rim zones for ring buttons 1–8, and the top part of the screen for Select.
+The first boot takes a couple of minutes on the emulator. Tap the rim zones for ring buttons 1-8.
+
+**Screen layout.** Enable Android auto-rotate and turn the device after launching the game. Portrait keeps the upper display and its 1P Select shortcut. Landscape centers the playfield and puts profile, party, song and result information on either side. The blue triangle sends 1P Select and the pink triangle sends 2P Select in either orientation. Only the 1P playfield is displayed. Startup, test and error screens keep the full monitor. The launcher stays in portrait.
 
 **Floating menu.** A round button floats on top of the game. Drag it anywhere (it snaps to the nearest side and fades after a few seconds); tap it to open the menu:
 

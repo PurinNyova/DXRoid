@@ -42,6 +42,8 @@ New-Item -ItemType Directory -Force "$data\Managed", "$stage\lib\$Abi", "$stage\
 
 # 1. Data: retargeted serialized files + Android engine resources.
 Copy-Item "$root\work\apk-data\Data\*" $data -Recurse
+uv run --script "$root\tools\cabinet.py" "$Package\Sinmai_Data\resources.assets" "$stage\assets\cabinet"
+if ($LASTEXITCODE) { throw 'Cabinet artwork generation failed' }
 if ($Astc) {
     uv run --script "$root\tools\stage_astc.py"
     if ($LASTEXITCODE) { throw 'ASTC texture conversion failed' }
@@ -109,7 +111,7 @@ $manifest = "$root\work\apk\AndroidManifest.xml"
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
-    <activity android:name="dxroid.GameActivity" android:screenOrientation="portrait"
+    <activity android:name="dxroid.GameActivity" android:screenOrientation="fullUser"
         android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
         android:launchMode="singleTask" android:exported="true">
       <meta-data android:name="unityplayer.UnityActivity" android:value="true" />

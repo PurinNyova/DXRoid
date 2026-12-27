@@ -106,7 +106,6 @@ final class Overlay extends FrameLayout {
         logPanel.addView(logBar);
         logPanel.addView(logScroll, new LinearLayout.LayoutParams(-1, 0, 1));
         addView(logPanel, new LayoutParams(-1, -2, Gravity.BOTTOM));
-        logPanel.getLayoutParams().height = (int) (act.getResources().getDisplayMetrics().heightPixels * 0.38f);
 
         menu = buildMenu();
         menu.setVisibility(GONE);
@@ -133,6 +132,17 @@ final class Overlay extends FrameLayout {
     }
 
     SharedPreferences prefs() { return act.getSharedPreferences("dxroid", Context.MODE_PRIVATE); }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        // Rotation keeps the Unity activity alive; re-anchor the menu after its children lay out.
+        post(() -> {
+            fab.restore();
+            logPanel.getLayoutParams().height = (int) (getHeight() * 0.38f);
+            logPanel.requestLayout();
+        });
+    }
 
     void stop() { stopped = true; ui.removeCallbacksAndMessages(null); }
 
@@ -512,7 +522,6 @@ final class Overlay extends FrameLayout {
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            Overlay.this.post(this::restore);
             wake();
         }
 
