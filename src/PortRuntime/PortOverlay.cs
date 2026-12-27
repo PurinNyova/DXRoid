@@ -59,7 +59,7 @@ namespace PortRuntime
 
         private static int _gfx;
 
-        /// <summary>Applies the menu's graphics settings (fps cap, MSAA, resolution) when they change. Game thread.</summary>
+        /// <summary>Applies the menu's fps cap and MSAA. Android sizes the render surface on layout.</summary>
         public static void ApplyGraphics()
         {
             if (_off) return;
@@ -77,10 +77,6 @@ namespace PortRuntime
             UnityEngine.QualitySettings.vSyncCount = fps > 0 ? 0 : 1;
             UnityEngine.Application.targetFrameRate = fps > 0 ? fps : -1;
             UnityEngine.QualitySettings.antiAliasing = msaa;
-            var d = UnityEngine.Display.main;
-            int w = d != null ? d.systemWidth * pct / 100 : 0, h = d != null ? d.systemHeight * pct / 100 : 0;
-            if (pct >= 25 && pct <= 100 && w > 0 && (w != UnityEngine.Screen.width || h != UnityEngine.Screen.height))
-                UnityEngine.Screen.SetResolution(w, h, true); // touch sensors and the 1P layout re-bake on the size change
             UnityEngine.Debug.Log("[PortOverlay] graphics: fps cap " + (fps > 0 ? fps.ToString() : "vsync") + ", MSAA " + msaa + "x, resolution " + pct + "%");
         }
 

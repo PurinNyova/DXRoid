@@ -68,6 +68,7 @@ final class Overlay extends FrameLayout {
         super(act);
         this.act = act;
         dp = getResources().getDisplayMetrics().density;
+        setElevation(px(12));
 
         fingers = new Fingers(act);
         addView(fingers, new LayoutParams(-1, -1));
@@ -138,6 +139,7 @@ final class Overlay extends FrameLayout {
         super.onSizeChanged(w, h, oldW, oldH);
         // Rotation keeps the Unity activity alive; re-anchor the menu after its children lay out.
         post(() -> {
+            act.sizePlayer(getWidth(), getHeight(), prefs().getInt("gfxRes", 100));
             fab.restore();
             logPanel.getLayoutParams().height = (int) (getHeight() * 0.38f);
             logPanel.requestLayout();
@@ -238,7 +240,7 @@ final class Overlay extends FrameLayout {
 
         ScrollView sv = new ScrollView(act);
         sv.addView(col);
-        sv.setBackground(Kawaii.round(0xF7FFFFFF, px(28), px(2), Kawaii.PINK_SOFT));
+        sv.setBackground(Kawaii.round(Color.WHITE, px(28), px(2), Kawaii.PINK_SOFT));
         sv.setClipToOutline(true);
         sv.setElevation(px(10));
         Kawaii.shadow(sv, Kawaii.PINK);
@@ -275,7 +277,6 @@ final class Overlay extends FrameLayout {
             menu.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(160).setInterpolator(new AccelerateInterpolator())
                 .withEndAction(() -> menu.setVisibility(GONE));
         }
-        fab.wake();
         fab.invalidate();
     }
 
@@ -301,6 +302,7 @@ final class Overlay extends FrameLayout {
     void pushGfx() {
         if (!Bridge.OK) return;
         SharedPreferences p = prefs();
+        act.sizePlayer(getWidth(), getHeight(), p.getInt("gfxRes", 100));
         Bridge.setGfx(p.getInt("gfxFps", 60) | p.getInt("gfxMsaa", 4) << 8 | p.getInt("gfxRes", 100) << 16);
     }
 
@@ -504,28 +506,16 @@ final class Overlay extends FrameLayout {
         private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         private float downX, downY, startX, startY;
         private boolean dragging;
-        private final Runnable dim = () -> animate().alpha(0.4f).setDuration(300);
 
         Fab(Context c) {
             super(c);
+            setElevation(px(14));
             setClickable(true);
             setContentDescription("DXRoid menu");
         }
 
-        void wake() {
-            animate().cancel();
-            setAlpha(1f);
-            removeCallbacks(dim);
-            postDelayed(dim, 3000);
-        }
-
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            wake();
-        }
-
         private void restore() {
+            animate().cancel();
             float w = Overlay.this.getWidth() - getWidth(), h = Overlay.this.getHeight() - getHeight();
             setX(prefs().getBoolean("fabLeft", false) ? 0 : w);
             setY(Math.max(0, Math.min(h, prefs().getFloat("fabY", 0.45f) * h)));
@@ -535,7 +525,7 @@ final class Overlay extends FrameLayout {
         protected void onDraw(Canvas c) {
             float r = getWidth() / 2f;
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0x55FFB3D4);
+            p.setColor(Color.WHITE);
             c.drawCircle(r, r, r, p);
             boolean open = menu.getVisibility() == VISIBLE;
             Kawaii.drawMark(c, p, r, r, r * 0.86f, open ? SystemClock.uptimeMillis() % 12000 * 0.03f : 0);
@@ -548,7 +538,7 @@ final class Overlay extends FrameLayout {
                 case MotionEvent.ACTION_DOWN:
                     downX = e.getRawX(); downY = e.getRawY(); startX = getX(); startY = getY();
                     dragging = false;
-                    wake();
+                    animate().cancel();
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
@@ -569,10 +559,8 @@ final class Overlay extends FrameLayout {
                         performClick();
                         showMenu(menu.getVisibility() != VISIBLE);
                     }
-                    wake();
                     return true;
                 case MotionEvent.ACTION_CANCEL:
-                    wake();
                     return true;
             }
             return false;
@@ -688,12 +676,12 @@ final class Overlay extends FrameLayout {
             fill.setColor(0x26FF5FA2);
         }
 
-        void set(MotionEvent e) {
+        void set(MotionEvent e, float scaleX, float scaleY) {
             int a = e.getActionMasked(), idx = e.getActionIndex(), k = 0;
             if (a != MotionEvent.ACTION_UP && a != MotionEvent.ACTION_CANCEL)
                 for (int p = 0; p < e.getPointerCount() && k < xs.length; p++) {
                     if (a == MotionEvent.ACTION_POINTER_UP && p == idx) continue;
-                    xs[k] = e.getX(p); ys[k] = e.getY(p); k++;
+                    xs[k] = e.getX(p) * scaleX; ys[k] = e.getY(p) * scaleY; k++;
                 }
             n = k;
             invalidate();
@@ -710,8 +698,8 @@ final class Overlay extends FrameLayout {
         }
     }
 
-    void onGameTouch(MotionEvent e) {
-        if (fingers.getVisibility() == VISIBLE) fingers.set(e);
+    void onGameTouch(MotionEvent e, float scaleX, float scaleY) {
+        if (fingers.getVisibility() == VISIBLE) fingers.set(e, scaleX, scaleY);
     }
 
     // ---- touch sensor map ----

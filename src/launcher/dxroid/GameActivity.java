@@ -10,6 +10,7 @@ import android.os.PowerManager;
 import android.os.Process;
 import java.util.Locale;
 import android.view.MotionEvent;
+import android.view.SurfaceView;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import com.unity3d.player.UnityPlayerActivity;
@@ -21,11 +22,38 @@ public class GameActivity extends UnityPlayerActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        for (int i = 0; i < mUnityPlayer.getChildCount(); i++) {
+            if (mUnityPlayer.getChildAt(i) instanceof SurfaceView)
+                ((SurfaceView) mUnityPlayer.getChildAt(i)).setZOrderOnTop(false);
+        }
         overlay = new Overlay(this);
         addContentView(overlay, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        overlay.bringToFront();
         keepScreenOn(overlay.prefs().getBoolean("keepScreenOn", true));
         // Only touches that reach the game view land here (not the menu); false lets Unity handle them as before.
-        if (Bridge.OK) mUnityPlayer.setOnTouchListener((v, e) -> { feedTouch(e); overlay.onGameTouch(e); return false; });
+        if (Bridge.OK) mUnityPlayer.setOnTouchListener((v, e) -> {
+            feedTouch(e);
+            overlay.onGameTouch(e, v.getScaleX(), v.getScaleY());
+            return false;
+        });
+    }
+
+    // Screen.SetResolution can retain the previous orientation. Size the player from the
+    // actual window instead. Android transforms touch events into the scaled view's pixels.
+    void sizePlayer(int width, int height, int percent) {
+        if (width <= 0 || height <= 0) return;
+        if (percent != 50 && percent != 75) percent = 100;
+        int w = Math.max(1, width * percent / 100), h = Math.max(1, height * percent / 100);
+        ViewGroup.LayoutParams lp = mUnityPlayer.getLayoutParams();
+        mUnityPlayer.setPivotX(0);
+        mUnityPlayer.setPivotY(0);
+        mUnityPlayer.setScaleX(width / (float) w);
+        mUnityPlayer.setScaleY(height / (float) h);
+        if (lp.width != w || lp.height != h) {
+            lp.width = w;
+            lp.height = h;
+            mUnityPlayer.setLayoutParams(lp);
+        }
     }
 
     // Render thread choice from the menu; Unity reads these flags only at startup, hence "restart" in the menu.
@@ -59,8 +87,13 @@ public class GameActivity extends UnityPlayerActivity {
     // Gestures the Unity view declines fall through to here; feeding one event twice is harmless (OR latch).
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (Bridge.OK) feedTouch(e);
-        return super.onTouchEvent(e);
+        MotionEvent local = MotionEvent.obtain(e);
+        try {
+            android.graphics.Matrix inverse = new android.graphics.Matrix();
+            if (mUnityPlayer.getMatrix().invert(inverse)) local.transform(inverse);
+            if (Bridge.OK) feedTouch(local);
+            return super.onTouchEvent(local);
+        } finally { local.recycle(); }
     }
 
     private final float[] xy = new float[512];

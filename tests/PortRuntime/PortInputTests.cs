@@ -71,7 +71,7 @@ namespace PortRuntime.Tests
         // 1:1 parity checks with src/native/tests/input_state_test.cpp.
         private static void TestCabinet()
         {
-            foreach (var dims in new[] { (1600,2560), (1080,2400), (1200,1600), (720,1280) })
+            foreach (var dims in new[] { (1600,2560), (1200,1920), (800,1280), (1080,2400), (1200,1600), (720,1280) })
             {
                 int w = dims.Item1, h = dims.Item2;
                 var p = new CabinetLayout(w,h,true);

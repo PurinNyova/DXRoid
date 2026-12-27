@@ -204,7 +204,7 @@ The first boot takes a couple of minutes on the emulator. Tap the rim zones for 
 
 **Screen layout.** Enable Android auto-rotate and turn the device after launching the game. Portrait keeps the upper display and its 1P Select shortcut. Landscape centers the playfield and puts profile, party, song and result information on either side. The blue triangle sends 1P Select and the pink triangle sends 2P Select in either orientation. Only the 1P playfield is displayed. Startup, test and error screens keep the full monitor. The launcher stays in portrait.
 
-**Floating menu.** A round button floats on top of the game. Drag it anywhere (it snaps to the nearest side and fades after a few seconds); tap it to open the menu:
+**Floating menu.** A round button stays above the game. Drag it anywhere (it snaps to the nearest side); tap it to open the menu:
 
 - **Cabinet buttons:** TEST, SERVICE and SELECT, held while your finger is down. TEST opens the operator test menu. CARD taps the card from `network.ini` (online play).
 - **Overlays:** a performance graph (frame times with 60/30 fps lines, FPS, RAM and CPU of the app), a live map of the 34 touch sensors the game sees, and a log viewer (this app's logcat, with an errors-only filter).
