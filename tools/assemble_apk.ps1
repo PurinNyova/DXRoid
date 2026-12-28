@@ -16,7 +16,7 @@ param(
     [ValidateSet('mono', 'il2cpp')][string]$Backend = 'mono'  # il2cpp needs tools/build_il2cpp.ps1 first; no mods
 )
 $ErrorActionPreference = 'Stop'
-$version = [version]'0.5.1'  # DXRoid release; bump for each one
+$version = [version]'0.5.1.2'  # Revision identifies a build of the same game runtime.
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 $unity = (Resolve-Path -LiteralPath "$root\work\unity-android\`$INSTDIR`$_59_").Path
 $var = "$unity\Variations\$Backend\Release"
@@ -124,7 +124,9 @@ $manifest = "$root\work\apk\AndroidManifest.xml"
 $flat = "$root\work\apk\res.zip"
 & "$bt\aapt2.exe" compile --dir $res -o $flat; if ($LASTEXITCODE) { throw 'aapt2 compile failed' }
 $base = "$root\work\apk\base.apk"
-& "$bt\aapt2.exe" link -o $base -I $jar --manifest $manifest $flat --auto-add-overlay --version-name "$version" --version-code ($version.Major * 10000 + $version.Minor * 100 + $version.Build); if ($LASTEXITCODE) { throw 'aapt2 link failed' }
+$versionName = $version.ToString(3)
+if ($version.Revision -gt 0) { $versionName += " Build $($version.Revision)" }
+& "$bt\aapt2.exe" link -o $base -I $jar --manifest $manifest $flat --auto-add-overlay --version-name $versionName --version-code ($version.Major * 10000 + $version.Minor * 100 + $version.Build); if ($LASTEXITCODE) { throw 'aapt2 link failed' }
 
 # 6. Add dex/assets/lib (assets stored uncompressed so Unity can mmap them), align, sign.
 $unsigned = "$root\work\apk\unsigned.apk"
