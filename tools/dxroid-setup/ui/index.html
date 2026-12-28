@@ -83,10 +83,12 @@
   <label><input type="checkbox" id="mkdata" checked>Create a data folder to copy to your device</label>
   <div class="row"><input id="out" type="text" aria-label="Data output folder" placeholder="Output folder, e.g. G:\DXRoid on your microSD card"><button data-pick="out"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#folder"/></svg>Browse…</button></div>
   <label><input type="checkbox" id="nomovies"><span>Skip movies <small>· About 11 GB instead of 66 GB. Song backgrounds stay black.</small></span></label>
+  <label style="margin-top:9px"><input type="checkbox" id="winfiles" checked><span>Include Windows restore files <small>· Rebuild the PC game later with windows\restore.bat. Adds about 1.5 GB, or 4.5 GB on a microSD card. Includes your PC configs.</small></span></label>
 </section>
 <section>
   <h2><b>4</b>Build tools</h2>
-  <p>Press Go to download missing tools into the kit’s work\ folder (up to several GB). Nothing is installed system-wide.</p>
+  <p>Go downloads missing tools automatically. Allow 14 GB for ARM64 or 10 GB for Mono. Tools and APKs stay in <span id="workspace">%LOCALAPPDATA%\DXRoid</span>\work.</p>
+  <p>Updating from an older kit? Copy your old debug.keystore into the APK folder before building.</p>
   <div id="tools">Checking tools…</div>
 </section>
 <h2>Build log</h2>
@@ -96,15 +98,15 @@
   <button id="apks"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#folder"/></svg>Open APK folder</button>
   <span id="status" role="status"></span>
   <button id="cancel" disabled>Cancel</button>
-  <button id="go">Go <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  <button id="go" disabled>Go <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
 </footer>
 
 <script>
 const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
-const fields = ['pkg', 'out', 'mkdata', 'nomovies', 'astc'];
+const fields = ['pkg', 'out', 'mkdata', 'nomovies', 'winfiles', 'astc'];
 const targets = () => [...document.querySelectorAll('input[name=t]:checked')].map((e) => e.value);
-let missing = 0, lastCr = false;
+let lastCr = false;
 
 // Remember the form between runs.
 const saved = JSON.parse(localStorage.getItem('form') || '{}');
@@ -128,7 +130,6 @@ window.__TAURI__.event.listen('log', (e) => log(e.payload.line, e.payload.cr));
 async function check() {
   try {
     const items = await invoke('check', { il2cpp: targets().includes('arm64') });
-    missing = items.filter((i) => !i.ok).length;
     $('tools').innerHTML = '';
     for (const i of items) {
       const d = document.createElement('div');
@@ -153,9 +154,9 @@ $('go').onclick = async () => {
   if (!t.length) return alert('Pick at least one build.');
   if ($('mkdata').checked && !out) return alert('Pick where the data folder should go, or untick step 3.');
   const jobs = [];
-  if (missing) jobs.push(['fetch_toolchain', t.includes('arm64') ? ['-Il2cpp'] : []]);
+  jobs.push(['fetch_toolchain', t.includes('arm64') ? ['-Il2cpp'] : []]);
   jobs.push(['build_all', ['-Package', pkg, '-Targets', t.join(','), ...($('astc').checked ? ['-Astc'] : [])]]);
-  if ($('mkdata').checked) jobs.push(['make_data_folder', ['-Package', pkg, '-Out', out, ...($('nomovies').checked ? ['-NoMovies'] : [])]]);
+  if ($('mkdata').checked) jobs.push(['make_data_folder', ['-Package', pkg, '-Out', out, ...($('nomovies').checked ? ['-NoMovies'] : []), ...($('winfiles').checked ? [] : ['-NoWindowsFiles'])]]);
 
   $('go').disabled = true; $('cancel').disabled = false;
   $('status').textContent = 'Working… (the first build takes a while)';
@@ -170,7 +171,11 @@ $('go').onclick = async () => {
   check();
 };
 
-invoke('root').then(check, (e) => { $('tools').textContent = e; $('go').disabled = true; });
+invoke('root').then((root) => {
+  $('workspace').textContent = root;
+  $('go').disabled = false;
+  check();
+}, (e) => { $('tools').textContent = e; });
 </script>
 </body>
 </html>
