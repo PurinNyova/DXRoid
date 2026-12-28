@@ -1,10 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::ffi::OsString;
+use std::fs;
 use std::io::Read;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager};
 
 const NO_WINDOW: u32 = 0x0800_0000;
@@ -12,21 +13,42 @@ const SCRIPTS: [&str; 3] = ["fetch_toolchain", "build_all", "make_data_folder"];
 
 struct Running(Mutex<Option<u32>>);
 
-fn repo_root() -> Result<PathBuf, String> {
-    let starts = [std::env::current_exe().ok(), std::env::current_dir().ok()];
-    for s in starts.into_iter().flatten() {
-        if let Some(d) = s.ancestors().find(|d| d.join("tools").join("build_all.ps1").exists()) {
-            return Ok(d.to_path_buf());
+const KIT: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/kit.rs"));
+
+fn prepare(root: &Path) -> std::io::Result<fs::File> {
+    fs::create_dir_all(root)?;
+    let lock = fs::File::options().create(true).truncate(false).write(true).open(root.join("setup.lock"))?;
+    lock.try_lock()?;
+    for &(name, bytes) in KIT {
+        let path = root.join(name);
+        if fs::read(&path).as_deref().ok() != Some(bytes) {
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(path, bytes)?;
         }
     }
-    Err("Put dxroid-setup.exe inside the DXRoid build kit folder (the one with tools\\ in it).".into())
+    Ok(lock)
+}
+
+fn repo_root() -> Result<PathBuf, String> {
+    // Keep the workspace locked while Setup uses its scripts, tools and signing key.
+    static WORKSPACE: OnceLock<Result<(PathBuf, fs::File), String>> = OnceLock::new();
+    match WORKSPACE.get_or_init(|| {
+        let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+            .filter(|p| p.is_absolute()).ok_or("Cannot locate Local AppData")?;
+        let root = base.join("DXRoid");
+        let lock = prepare(&root).map_err(|e| format!("Cannot prepare {}: {e}. Close other Setup windows and retry.", root.display()))?;
+        Ok((root, lock))
+    }) {
+        Ok((root, _)) => Ok(root.clone()),
+        Err(e) => Err(e.clone()),
+    }
 }
 
 fn ps(root: &Path, script: &str, args: &[String]) -> Command {
     // fetch_toolchain runs before PowerShell 7 may exist, so it uses the built-in Windows PowerShell.
     let local = root.join("work").join("pwsh").join("pwsh.exe");
     let exe: OsString = if script == "fetch_toolchain" {
-        "powershell.exe".into()
+        PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join(r"System32\WindowsPowerShell\v1.0\powershell.exe").into()
     } else if local.exists() {
         local.into()
     } else {
@@ -135,6 +157,47 @@ fn open_dir(path: String) -> Result<(), String> {
     std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
     Command::new("explorer.exe").arg(p).spawn().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[test]
+fn standalone_setup() {
+    let work = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap().join("work");
+    fs::create_dir_all(&work).unwrap();
+    let sandbox = work.join(format!("setup-test-{}", std::process::id()));
+    fs::create_dir(&sandbox).unwrap();
+    let downloads = sandbox.join("Downloads");
+    fs::create_dir(&downloads).unwrap();
+    let root = sandbox.join("Local AppData/DXRoid");
+    let lock = prepare(&root).unwrap();
+    assert!(prepare(&root).is_err());
+    drop(lock);
+    let key = root.join("work/apk/debug.keystore");
+    fs::create_dir_all(key.parent().unwrap()).unwrap();
+    fs::write(&key, "test").unwrap();
+    fs::remove_file(root.join("tools/local_tools.ps1")).unwrap();
+    let out = Command::new(std::env::current_exe().unwrap())
+        .current_dir(&downloads)
+        .env("LOCALAPPDATA", root.parent().unwrap())
+        .args(["--ignored", "--exact", "check_workspace"])
+        .output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+    assert_eq!(fs::read_to_string(key).unwrap(), "test");
+    for name in ["tools/restore.bat", "tools/build_all.ps1", "tools/make_data_folder.ps1", "tools/local_tools.ps1", "src/PortRuntime/PortRuntime.csproj"] {
+        assert!(root.join(name).is_file(), "missing {name}");
+    }
+    assert_eq!(fs::read_dir(downloads).unwrap().count(), 0);
+    fs::remove_dir_all(sandbox).unwrap();
+}
+
+#[test]
+#[ignore = "run by standalone_setup with isolated Local AppData"]
+fn check_workspace() {
+    let root = repo_root().unwrap();
+    assert_eq!(root, std::env::current_dir().unwrap().parent().unwrap().join("Local AppData/DXRoid"));
+    let out = ps(&root, "fetch_toolchain", &["-Check".into(), "-Il2cpp".into()]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let items: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(items.iter().any(|i| i["name"] == "Android SDK" && i["ok"] == false));
 }
 
 fn main() {

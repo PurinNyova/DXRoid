@@ -57,11 +57,11 @@ Allow about **14 GB on the PC** for ARM64 or **10 GB** for Mono, plus **66 GB** 
 
 ### Option A: DXRoid Setup (recommended)
 
-1. From the [same release](https://github.com/PurinNyova/DXRoid/releases/latest), download **Source code (zip)** and **`dxroid-setup.exe`**. Extract the ZIP outside your game folder. Place the EXE **beside `tools\`** in the extracted folder. Setup requires Microsoft Edge WebView2.
+1. Download **`dxroid-setup.exe`** from [Releases](https://github.com/PurinNyova/DXRoid/releases/latest). You can run it directly from Downloads. Standalone Setup includes the build scripts and source and uses `%LOCALAPPDATA%\DXRoid` as its workspace. It requires Microsoft Edge WebView2. Older releases through v0.5.1 still require their matching source ZIP.
 2. Run Setup. Select the game's **`Package` folder** containing `mai2.ini` and the `*_Data` directory. Choose your target from the table above.
 3. **Use ASTC 4×4 textures** is on by default. Turn it off if any target lacks ASTC LDR support or you're unsure. ASTC can reduce GPU memory use but adds build time and may introduce compression artifacts.
 4. For a first install, leave **Create a data folder** checked. Choose a destination such as `G:\DXRoid` on a microSD card or `C:\AndroidData\DXRoid` on the PC. **Skip movies** saves space but leaves song backgrounds black. **Include Windows restore files** is on by default; see [Restore the Windows game](#restore-the-windows-game). If you already have compatible Android data, uncheck **Create a data folder**. Regenerating it overwrites `mai2.ini`; back up your settings first.
-5. Press **Go**. Setup downloads missing tools into `work\` and builds the APKs. When it finishes, click **Open APK folder** and skip to [Install and launch](#install-and-launch).
+5. Press **Go**. Setup downloads missing tools into `%LOCALAPPDATA%\DXRoid\work` and reuses them on later runs. Click **Open APK folder** to find the APKs and `debug.keystore`. If upgrading from a ZIP or clone, copy your old key here **before pressing Go**. Skip to [Install and launch](#install-and-launch).
 
 ### Option B: PowerShell
 
@@ -126,7 +126,7 @@ Follow README.md, Option B: PowerShell. Build the selected APK and data folder.
 
 ## Manual setup
 
-These are the individual build stages for contributors. If you already built the APK, go to [Install and launch](#install-and-launch). Run the following commands from the repository root in the same PowerShell 7 session. If you fetched the portable tools, run `. .\tools\local_tools.ps1` first and skip step 2. To build the GUI itself, run `cargo build --release --locked` in `tools\dxroid-setup` with Rust and the MSVC build tools installed.
+These are the individual build stages for contributors. If you already built the APK, go to [Install and launch](#install-and-launch). Run the following commands from the repository root in the same PowerShell 7 session. If you fetched the portable tools, run `. .\tools\local_tools.ps1` first and skip step 2. To build the GUI itself, run `cargo build --release --locked` in `tools\dxroid-setup` from a Git checkout with Git, Rust and the MSVC build tools installed. Only tracked build inputs are bundled.
 
 ### 1. What you need
 
